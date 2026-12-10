@@ -1,0 +1,494 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace UrbanJump
+{
+    /// <summary>
+    /// Builds the level from modular procedural pieces: chamfered concrete blocks, walls with
+    /// mantleable lips, tilted pillars, cantilevered beaks, recessed window grids, the arched
+    /// grille gate, the ventilation fan, drainpipes, railings, utility poles with sagging cables,
+    /// the overpass arc and a background city. Weathering (grime streaks under top edges and damp
+    /// at wall bases) is added as HDRP decal projectors placed per face.
+    ///
+    /// Layout is code: every platform is one line, so iterating on the course is quick. Run
+    /// "Urban Jump > Rebuild Level Geometry" (or the context menu on this component) after editing.
+    ///
+    /// Surfaces:
+    ///   Floor - Mantleable layer: walkable tops whose edges you can mantle / vault.
+    ///   Wall  - Wallrunnable layer, plus a thin Mantleable lip on top so wall tops are still climbable.
+    ///   Solid - Default layer: collides, no parkour moves.
+    ///   Deco  - no collider.
+    /// </summary>
+    public partial class LevelBuilder : MonoBehaviour
+    {
+        public enum Layout { TestCourse, Level1 }
+        public enum Surf { Solid, Floor, Wall, Deco }
+
+        public Layout layout = Layout.Level1;
+        [Tooltip("Seed for all random variation (material variants, decal placement, city).")]
+        public int seed = 1977;
+        [Tooltip("Edge chamfer width (m). 2-5 cm catches the light on every edge.")]
+        public float bevel = 0.04f;
+
+        [Header("Materials")]
+        [Tooltip("Board-formed wall concrete variants. One is picked per block from its world position.")]
+        public Material[] concreteWall;
+        public Material concreteFloor;
+        public Material concreteDark;
+        public Material metalRust;
+        public Material sodiumLamp;
+        public Material floodLamp;
+        public Material windowGlass;
+        public Material cityTower;
+        public Material fanMetal;
+        public Material cable;
+
+        [Header("Weathering decals")]
+        public bool weatheringDecals = true;
+        public Material grimeDecal;
+        public Material dampDecal;
+        [Tooltip("Flip decal textures vertically if streaks appear to run upward.")]
+        public bool flipDecalV;
+        [Tooltip("Decal draw distance (m). Lower = cheaper.")]
+        public float decalDrawDistance = 180f;
+
+        [Header("Extras")]
+        public bool buildCity = true;
+        public bool buildLights = true;
+
+        /// <summary>Optional hook so the editor can save generated meshes as assets.</summary>
+        [NonSerialized] public Func<Mesh, Mesh> meshSink;
+
+        // ------------------------------------------------------------------ Build state
+        Transform _root;
+        Transform _group;
+        System.Random _rng;
+        readonly Dictionary<string, Mesh> _boxCache = new Dictionary<string, Mesh>();
+        readonly Dictionary<string, MeshBuilder> _batches = new Dictionary<string, MeshBuilder>();
+        readonly Dictionary<string, Material> _batchMats = new Dictionary<string, Material>();
+        int _layerWall, _layerMantle;
+
+        public Transform Root => _root;
+
+        // ================================================================== Entry points
+
+        [ContextMenu("Rebuild")]
+        public void Rebuild()
+        {
+            Clear();
+            Build();
+        }
+
+        [ContextMenu("Clear")]
+        public void Clear()
+        {
+            for (int i = transform.childCount - 1; i >= 0; i--)
+            {
+                var c = transform.GetChild(i).gameObject;
+                if (Application.isPlaying) Destroy(c);
+                else DestroyImmediate(c);
+            }
+        }
+
+        public void Build()
+        {
+            _rng = new System.Random(seed);
+            _boxCache.Clear();
+            _batches.Clear();
+            _batchMats.Clear();
+            _layerWall = Mathf.Max(0, GameLayers.Wallrunnable);
+            _layerMantle = Mathf.Max(0, GameLayers.Mantleable);
+
+            _root = new GameObject(layout == Layout.TestCourse ? "TestCourse" : "Level1").transform;
+            _root.SetParent(transform, false);
+            _group = _root;
+
+            if (layout == Layout.TestCourse) BuildTestCourse();
+            else BuildLevel1();
+
+            FlushBatches();
+        }
+
+        // ================================================================== Primitive helpers
+
+        Transform Group(string name)
+        {
+            var g = new GameObject(name).transform;
+            g.SetParent(_root, false);
+            _group = g;
+            return g;
+        }
+
+        /// <summary>Box from min/max corners (axis aligned).</summary>
+        protected GameObject BoxMM(string name, Vector3 min, Vector3 max, Surf surf, Material mat = null, bool weather = true, float dampY = float.NaN)
+        {
+            return Box(name, (min + max) * 0.5f, max - min, surf, Quaternion.identity, mat, weather, dampY);
+        }
+
+        /// <summary>The main building block: chamfered concrete box with a collider on the right layer.</summary>
+        protected GameObject Box(string name, Vector3 center, Vector3 size, Surf surf, Quaternion rot, Material mat = null, bool weather = true, float dampY = float.NaN)
+        {
+            if (mat == null) mat = PickConcrete(center, surf);
+
+            var go = new GameObject(name);
+            go.transform.SetParent(_group, false);
+            go.transform.SetPositionAndRotation(center, rot);
+            go.isStatic = true;
+            go.AddComponent<MeshFilter>().sharedMesh = BoxMesh(size);
+            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+
+            switch (surf)
+            {
+                case Surf.Floor:
+                    go.layer = _layerMantle;
+                    go.AddComponent<BoxCollider>().size = size;
+                    break;
+                case Surf.Wall:
+                    go.layer = _layerWall;
+                    go.AddComponent<BoxCollider>().size = size;
+                    // Thin mantleable lip 1 cm proud of the top so the mantle probe hits it first.
+                    var lip = new GameObject("MantleLip");
+                    lip.layer = _layerMantle;
+                    lip.isStatic = true;
+                    lip.transform.SetParent(go.transform, false);
+                    lip.transform.localPosition = new Vector3(0f, size.y * 0.5f - 0.02f, 0f);
+                    lip.AddComponent<BoxCollider>().size = new Vector3(size.x, 0.06f, size.z);
+                    break;
+                case Surf.Solid:
+                    go.AddComponent<BoxCollider>().size = size;
+                    break;
+            }
+
+            if (weather && weatheringDecals && surf != Surf.Deco) Weather(go.transform, size, dampY);
+            return go;
+        }
+
+        /// <summary>Tilted pillar/slab: the top centre is given; the body extends down by <paramref name="depth"/>.</summary>
+        protected GameObject TiltedPillar(string name, Vector3 topCenter, Vector2 topSize, Vector3 tiltEuler, float depth)
+        {
+            Quaternion rot = Quaternion.Euler(tiltEuler);
+            Vector3 size = new Vector3(topSize.x, depth, topSize.y);
+            Vector3 center = topCenter - rot * Vector3.up * (depth * 0.5f);
+            return Box(name, center, size, Surf.Floor, rot, null, true, float.NaN);
+        }
+
+        /// <summary>Box whose top surface is a slope from (z0, y0) to (z1, y1), across x0..x1.</summary>
+        protected GameObject Ramp(string name, float x0, float x1, float z0, float y0, float z1, float y1, float thickness, Surf surf)
+        {
+            float dz = z1 - z0, dy = y1 - y0;
+            float len = Mathf.Sqrt(dz * dz + dy * dy);
+            float angle = -Mathf.Atan2(dy, dz) * Mathf.Rad2Deg; // positive X rotation pitches +Z downward
+            Quaternion rot = Quaternion.Euler(angle, 0f, 0f);
+            Vector3 topMid = new Vector3((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f);
+            Vector3 center = topMid - rot * Vector3.up * (thickness * 0.5f);
+            return Box(name, center, new Vector3(x1 - x0, thickness, len + 0.02f), surf, rot, null, false);
+        }
+
+        Mesh BoxMesh(Vector3 size)
+        {
+            string key = $"{size.x:0.###}x{size.y:0.###}x{size.z:0.###}b{bevel:0.###}";
+            if (_boxCache.TryGetValue(key, out Mesh m) && m != null) return m;
+            var mb = new MeshBuilder();
+            mb.AddBevelBox(Matrix4x4.identity, size, bevel);
+            m = mb.ToMesh("Block_" + key);
+            if (meshSink != null) m = meshSink(m);
+            _boxCache[key] = m;
+            return m;
+        }
+
+        Material PickConcrete(Vector3 p, Surf surf)
+        {
+            if (surf == Surf.Floor && concreteFloor != null && _rng.NextDouble() < 0.35) return concreteFloor;
+            if (concreteWall == null || concreteWall.Length == 0) return concreteFloor;
+            // Variation from world position so the same block always gets the same variant.
+            int h = Mathf.Abs(Mathf.RoundToInt(p.x * 7.13f) * 73856093 ^ Mathf.RoundToInt(p.y * 3.7f) * 19349663 ^ Mathf.RoundToInt(p.z * 5.31f) * 83492791);
+            return concreteWall[h % concreteWall.Length];
+        }
+
+        float Rand(float a, float b) => a + (float)_rng.NextDouble() * (b - a);
+
+        // ------------------------------------------------------------------ Batched decoration
+
+        /// <summary>Returns a mesh builder that collects decoration geometry sharing one material.</summary>
+        MeshBuilder Batch(string name, Material mat)
+        {
+            string key = name + "|" + (mat != null ? mat.name : "null");
+            if (!_batches.TryGetValue(key, out MeshBuilder mb))
+            {
+                mb = new MeshBuilder();
+                _batches[key] = mb;
+                _batchMats[key] = mat;
+            }
+            return mb;
+        }
+
+        void FlushBatches()
+        {
+            var parent = new GameObject("Decoration").transform;
+            parent.SetParent(_root, false);
+            foreach (var kv in _batches)
+            {
+                if (kv.Value.VertexCount == 0) continue;
+                var go = new GameObject("Deco_" + kv.Key.Split('|')[0]);
+                go.transform.SetParent(parent, false);
+                go.isStatic = true;
+                Mesh m = kv.Value.ToMesh("Deco_" + kv.Key.Replace('|', '_'));
+                if (meshSink != null) m = meshSink(m);
+                go.AddComponent<MeshFilter>().sharedMesh = m;
+                go.AddComponent<MeshRenderer>().sharedMaterial = _batchMats[kv.Key];
+            }
+            _batches.Clear();
+        }
+
+        /// <summary>Invisible collider (for railings and other batched pieces that must block).</summary>
+        void Collider(string name, Vector3 center, Vector3 size, Quaternion rot)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(_group, false);
+            go.transform.SetPositionAndRotation(center, rot);
+            go.isStatic = true;
+            go.AddComponent<BoxCollider>().size = size;
+        }
+
+        // ================================================================== Modular pieces
+
+        /// <summary>Metal railing (posts + rails) between two points at a floor height, with a blocking collider.</summary>
+        protected void Railing(Vector3 a, Vector3 b, float height = 1.05f)
+        {
+            var mb = Batch("Railings", metalRust);
+            Vector3 d = b - a;
+            float len = d.magnitude;
+            Quaternion rot = Quaternion.LookRotation(d.normalized, Vector3.up);
+            int posts = Mathf.Max(2, Mathf.CeilToInt(len / 1.6f) + 1);
+            for (int i = 0; i < posts; i++)
+            {
+                Vector3 p = Vector3.Lerp(a, b, i / (float)(posts - 1));
+                mb.AddBox(Matrix4x4.TRS(p + Vector3.up * height * 0.5f, rot, Vector3.one), new Vector3(0.05f, height, 0.05f));
+            }
+            Vector3 mid = (a + b) * 0.5f;
+            mb.AddBox(Matrix4x4.TRS(mid + Vector3.up * height, rot, Vector3.one), new Vector3(0.07f, 0.05f, len));
+            mb.AddBox(Matrix4x4.TRS(mid + Vector3.up * height * 0.5f, rot, Vector3.one), new Vector3(0.03f, 0.03f, len));
+            Collider("RailingCollider", mid + Vector3.up * height * 0.5f, new Vector3(0.12f, height, len), rot);
+        }
+
+        /// <summary>
+        /// Downward-curving cantilevered concrete "beak" jutting from a wall.
+        /// <paramref name="root"/> is where it leaves the wall; <paramref name="outward"/> is the wall normal.
+        /// </summary>
+        protected void Beak(Vector3 root, Vector3 outward, float width, float thickness, int segments = 5, float segLen = 1.4f, float curlDeg = 14f)
+        {
+            var mb = Batch("Beaks", concreteDark != null ? concreteDark : concreteFloor);
+            outward.y = 0f; outward.Normalize();
+            Vector3 side = Vector3.Cross(Vector3.up, outward);
+            Vector3 p = root;
+            for (int i = 0; i < segments; i++)
+            {
+                float a = i * curlDeg * Mathf.Deg2Rad;
+                Vector3 dir = (outward * Mathf.Cos(a) - Vector3.up * Mathf.Sin(a)).normalized;
+                float thick = Mathf.Lerp(thickness, thickness * 0.55f, i / (float)segments);
+                Quaternion rot = Quaternion.LookRotation(dir, Vector3.Cross(dir, side));
+                mb.AddBevelBox(Matrix4x4.TRS(p + dir * segLen * 0.5f, rot, Vector3.one), new Vector3(width, thick, segLen * 1.08f), bevel);
+                p += dir * segLen;
+            }
+            // A fat root block anchoring it in the wall.
+            Quaternion r0 = Quaternion.LookRotation(outward, Vector3.up);
+            mb.AddBevelBox(Matrix4x4.TRS(root - outward * 0.4f + Vector3.up * thickness * 0.1f, r0, Vector3.one), new Vector3(width * 1.1f, thickness * 1.3f, 1.2f), bevel);
+        }
+
+        /// <summary>
+        /// Grid of small recessed square windows on a wall face: dark glass set back behind a
+        /// protruding concrete frame, so every window casts its own little shadow.
+        /// </summary>
+        protected void WindowGrid(Vector3 faceCenter, Vector3 normal, float width, float height, int cols, int rows, float windowSize, float frameDepth = 0.3f)
+        {
+            var frames = Batch("WindowFrames", concreteDark != null ? concreteDark : concreteFloor);
+            var glass = Batch("WindowGlass", windowGlass);
+            normal.y = 0f; normal.Normalize();
+            Quaternion rot = Quaternion.LookRotation(normal, Vector3.up);
+            Vector3 right = rot * Vector3.right;
+            float cw = width / cols, rh = height / rows;
+            float bar = Mathf.Max(0.05f, (Mathf.Min(cw, rh) - windowSize) * 0.5f);
+
+            for (int c = 0; c < cols; c++)
+            for (int r = 0; r < rows; r++)
+            {
+                Vector3 cell = faceCenter + right * (-width * 0.5f + cw * (c + 0.5f)) + Vector3.up * (-height * 0.5f + rh * (r + 0.5f));
+                // Glass sits just proud of the wall; the frame protrudes further.
+                glass.AddBox(Matrix4x4.TRS(cell + normal * 0.01f, rot, Vector3.one), new Vector3(windowSize, windowSize, 0.02f));
+                Vector3 fc = cell + normal * (frameDepth * 0.5f);
+                float outer = windowSize + bar * 2f;
+                frames.AddBox(Matrix4x4.TRS(fc + Vector3.up * (windowSize + bar) * 0.5f, rot, Vector3.one), new Vector3(outer, bar, frameDepth));
+                frames.AddBox(Matrix4x4.TRS(fc - Vector3.up * (windowSize + bar) * 0.5f, rot, Vector3.one), new Vector3(outer, bar, frameDepth));
+                frames.AddBox(Matrix4x4.TRS(fc + right * (windowSize + bar) * 0.5f, rot, Vector3.one), new Vector3(bar, windowSize, frameDepth));
+                frames.AddBox(Matrix4x4.TRS(fc - right * (windowSize + bar) * 0.5f, rot, Vector3.one), new Vector3(bar, windowSize, frameDepth));
+            }
+        }
+
+        /// <summary>Vertical rusty drainpipe with bracket rings, hugging a wall.</summary>
+        protected void DrainPipe(Vector3 bottom, float height, Vector3 wallNormal, float radius = 0.16f)
+        {
+            var mb = Batch("Pipes", metalRust);
+            mb.AddCylinder(Matrix4x4.Translate(bottom), radius, radius, height, 8, false);
+            for (float y = 1.5f; y < height; y += 2.8f)
+            {
+                Vector3 p = bottom + Vector3.up * y;
+                mb.AddCylinder(Matrix4x4.Translate(p - Vector3.up * 0.06f), radius * 1.35f, radius * 1.35f, 0.12f, 8, true);
+                mb.AddBox(Matrix4x4.TRS(p - wallNormal * (radius + 0.08f), Quaternion.LookRotation(wallNormal), Vector3.one), new Vector3(0.06f, 0.08f, 0.22f));
+            }
+        }
+
+        /// <summary>Utility pole with a crossarm. Returns the two cable attachment points.</summary>
+        protected Vector3[] UtilityPole(Vector3 baseP, float height, float yaw)
+        {
+            var mb = Batch("Poles", metalRust);
+            Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
+            mb.AddCylinder(Matrix4x4.Translate(baseP), 0.13f, 0.09f, height, 6, true);
+            Vector3 top = baseP + Vector3.up * (height - 0.6f);
+            mb.AddBox(Matrix4x4.TRS(top, rot, Vector3.one), new Vector3(1.8f, 0.1f, 0.1f));
+            Vector3 r = rot * Vector3.right;
+            return new[] { top + r * 0.8f + Vector3.up * 0.08f, top - r * 0.8f + Vector3.up * 0.08f };
+        }
+
+        /// <summary>Sagging cable between two points.</summary>
+        protected void Cable(Vector3 a, Vector3 b, float sag)
+        {
+            var mb = Batch("Cables", cable != null ? cable : metalRust);
+            var pts = new List<Vector3>();
+            const int n = 14;
+            for (int i = 0; i <= n; i++)
+            {
+                float t = i / (float)n;
+                pts.Add(Vector3.Lerp(a, b, t) + Vector3.down * (sag * 4f * t * (1f - t)));
+            }
+            mb.AddTube(pts, 0.018f);
+        }
+
+        /// <summary>Background tower block with emissive window dots (material does the windows).</summary>
+        protected void Tower(Vector3 basePos, Vector3 size)
+        {
+            var mb = Batch("City", cityTower != null ? cityTower : concreteDark);
+            mb.AddBox(Matrix4x4.Translate(basePos + Vector3.up * size.y * 0.5f), size);
+            // Rooftop clutter for a less boxy silhouette.
+            if (_rng.NextDouble() < 0.6)
+                mb.AddBox(Matrix4x4.Translate(basePos + Vector3.up * (size.y + 1.5f) + new Vector3(Rand(-0.2f, 0.2f) * size.x, 0f, Rand(-0.2f, 0.2f) * size.z)),
+                    new Vector3(size.x * Rand(0.2f, 0.4f), 3f, size.z * Rand(0.2f, 0.4f)));
+        }
+
+        // ------------------------------------------------------------------ Weathering
+
+        /// <summary>
+        /// Adds world-space weathering to a block's vertical faces using decal projectors:
+        /// grime / water streaks hanging from the top edge, and a damp band at the base
+        /// (only where the base meets a floor, given by <paramref name="dampY"/>).
+        /// Placement and texture offsets are hashed from world position, so no two walls match.
+        /// </summary>
+        void Weather(Transform block, Vector3 size, float dampY)
+        {
+            if (grimeDecal == null && dampDecal == null) return;
+            if (size.y < 2.5f) return;
+
+            Vector3 c = block.position;
+            Quaternion rot = block.rotation;
+            for (int face = 0; face < 4; face++)
+            {
+                Vector3 nLocal = face == 0 ? Vector3.right : face == 1 ? Vector3.left : face == 2 ? Vector3.forward : Vector3.back;
+                Vector3 n = rot * nLocal;
+                if (Mathf.Abs(n.y) > 0.3f) continue;
+                float faceWidth = face < 2 ? size.z : size.x;
+                float halfDepth = face < 2 ? size.x * 0.5f : size.z * 0.5f;
+                if (faceWidth < 2f) continue;
+                Vector3 right = rot * (face < 2 ? Vector3.forward : Vector3.right);
+                Vector3 faceCenter = c + n * halfDepth;
+                float top = c.y + size.y * 0.5f;
+
+                // Grime streaks: tiles along the top edge with random widths and lengths.
+                if (grimeDecal != null)
+                {
+                    float x = -faceWidth * 0.5f;
+                    while (x < faceWidth * 0.5f - 0.5f)
+                    {
+                        float w = Mathf.Min(Rand(2.5f, 6f), faceWidth * 0.5f - x);
+                        float h = Mathf.Min(size.y, Rand(3f, 9f));
+                        if (_rng.NextDouble() < 0.8)
+                        {
+                            Vector3 p = faceCenter + right * (x + w * 0.5f) + Vector3.up * (top - h * 0.5f - c.y);
+                            Decal(block, grimeDecal, p, n, new Vector2(w, h), Rand(0f, 1f));
+                        }
+                        x += w;
+                    }
+                }
+
+                // Damp band where the wall meets a floor.
+                if (dampDecal != null && !float.IsNaN(dampY) && dampY > c.y - size.y * 0.5f - 0.1f)
+                {
+                    float h = Rand(1.2f, 2.4f);
+                    Vector3 p = new Vector3(faceCenter.x, dampY + h * 0.5f - 0.05f, faceCenter.z);
+                    Decal(block, dampDecal, p, n, new Vector2(faceWidth, h), Rand(0f, 1f));
+                }
+            }
+        }
+
+        void Decal(Transform parent, Material mat, Vector3 center, Vector3 normal, Vector2 size, float uOffset)
+        {
+            var go = new GameObject("Decal_" + mat.name);
+            go.transform.SetParent(parent, true);
+            const float depth = 0.6f;
+            // Centred on the surface, so the projection volume straddles it (robust to bevels and slight offsets).
+            go.transform.SetPositionAndRotation(center, Quaternion.LookRotation(-normal, Vector3.up));
+            Component dp = HdrpBridge.AddComponent(go, "DecalProjector");
+            if (dp == null) { DestroyImmediate(go); return; }
+            HdrpBridge.Set(dp, "material", mat);
+            HdrpBridge.Set(dp, "size", new Vector3(size.x, size.y, depth));
+            HdrpBridge.Set(dp, "pivot", Vector3.zero);
+            HdrpBridge.Set(dp, "drawDistance", decalDrawDistance);
+            HdrpBridge.Set(dp, "fadeScale", 0.85f);
+            HdrpBridge.Set(dp, "startAngleFade", 60f);
+            HdrpBridge.Set(dp, "endAngleFade", 80f);
+            float u = Mathf.Clamp(size.x / 6f, 0.3f, 1f);
+            HdrpBridge.Set(dp, "uvScale", new Vector2(u, flipDecalV ? -1f : 1f));
+            HdrpBridge.Set(dp, "uvBias", new Vector2(uOffset, flipDecalV ? 1f : 0f));
+            HdrpBridge.Set(dp, "fadeFactor", Rand(0.65f, 1f));
+        }
+
+        // ------------------------------------------------------------------ Gameplay markers
+
+        protected Transform Marker(string name, Vector3 pos, float yaw)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(_root, false);
+            go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+            return go.transform;
+        }
+
+        protected void CheckpointAt(int order, Vector3 feet, float yaw, Vector3 size)
+        {
+            var t = Marker("Checkpoint_" + order, feet, yaw);
+            var cp = t.gameObject.AddComponent<Checkpoint>();
+            cp.order = order;
+            cp.size = size;
+            cp.spawnOffset = Vector3.up * 0.05f;
+        }
+
+        protected void Zone(string name, ZoneBox.Kind kind, Vector3 center, Vector3 size)
+        {
+            var t = Marker(name, center, 0f);
+            var z = t.gameObject.AddComponent<ZoneBox>();
+            z.kind = kind;
+            z.size = size;
+        }
+
+        protected Light AddLight(string name, LightType type, Vector3 pos, Quaternion rot, Color color, float intensity, float range, float spot = 70f, bool shadows = false)
+        {
+            if (!buildLights) return null;
+            return HdrpBridge.CreateLight(_group, name, type, pos, rot, color, intensity, range, spot, shadows);
+        }
+
+        protected GameObject EmissiveBox(string name, Vector3 center, Vector3 size, Material mat, Quaternion rot)
+        {
+            var mb = Batch(name, mat);
+            mb.AddBevelBox(Matrix4x4.TRS(center, rot, Vector3.one), size, 0.02f);
+            return null;
+        }
+    }
+}

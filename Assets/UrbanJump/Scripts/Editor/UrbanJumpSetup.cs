@@ -1,0 +1,447 @@
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+
+namespace UrbanJump.EditorTools
+{
+    /// <summary>
+    /// One-click project setup. Menu: Urban Jump >
+    ///   1. Setup Project          physics layers, linear colour space, HDRP asset check
+    ///   2. Generate Assets        textures, materials, volume profiles, MovementSettings
+    ///   3. Build Test Course      grey-box movement test scene
+    ///   4. Build Level 1          the full level scene
+    ///   Build Everything          all of the above, in order
+    ///   Rebuild Level Geometry    regenerate the level in the open scene after editing the layout code
+    /// </summary>
+    public static class UrbanJumpSetup
+    {
+        const string Root = "Assets/UrbanJump";
+        const string ScenesFolder = Root + "/Scenes";
+        const string GeneratedFolder = Root + "/Generated";
+        const string SettingsPath = Root + "/Settings/MovementSettings.asset";
+
+        // ================================================================== Menu
+
+        [MenuItem("Urban Jump/Build Everything", priority = 0)]
+        public static void BuildEverything()
+        {
+            SetupProject();
+            GenerateAssets();
+            BuildTestCourse();
+            BuildLevel1();
+            Debug.Log("[UrbanJump] Done. Level 1 is open: press Play. (R restart, F1 debug, F2 quality, G ghost)");
+        }
+
+        [MenuItem("Urban Jump/1. Setup Project", priority = 20)]
+        public static void SetupProject()
+        {
+            EnsureLayer(GameLayers.PlayerName, 8);
+            EnsureLayer(GameLayers.WallrunnableName, 9);
+            EnsureLayer(GameLayers.MantleableName, 10);
+
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+            EnsureHdrpAsset();
+            AssetDatabase.SaveAssets();
+            Debug.Log("[UrbanJump] Project setup done (layers, linear colour space, HDRP).");
+        }
+
+        [MenuItem("Urban Jump/2. Generate Assets", priority = 21)]
+        public static void GenerateAssets()
+        {
+            try
+            {
+                EditorUtility.DisplayProgressBar("Urban Jump", "Board-formed concrete", 0.05f);
+                var tex = new MaterialFactory.Textures { board = ProceduralTextures.BoardConcrete() };
+                EditorUtility.DisplayProgressBar("Urban Jump", "Floor concrete", 0.3f);
+                tex.floor = ProceduralTextures.FloorConcrete();
+                EditorUtility.DisplayProgressBar("Urban Jump", "Detail, decals, metal, city", 0.5f);
+                tex.detail = ProceduralTextures.DetailMap();
+                tex.grime = ProceduralTextures.GrimeDecal();
+                tex.damp = ProceduralTextures.DampDecal();
+                tex.rust = ProceduralTextures.RustMetal();
+                tex.cityWindows = ProceduralTextures.CityWindows();
+                EditorUtility.DisplayProgressBar("Urban Jump", "Fog noise", 0.7f);
+                ProceduralTextures.FogNoise3D();
+                EditorUtility.DisplayProgressBar("Urban Jump", "Materials", 0.8f);
+                MaterialFactory.CreateAll(tex);
+                EditorUtility.DisplayProgressBar("Urban Jump", "Volume profiles", 0.9f);
+                VolumeProfileFactory.Dusk();
+                VolumeProfileFactory.Night();
+                VolumeProfileFactory.Tunnel();
+                VolumeProfileFactory.LowQuality();
+                GetOrCreateMovementSettings();
+                AssetDatabase.SaveAssets();
+            }
+            finally
+            {
+                EditorUtility.ClearProgressBar();
+            }
+        }
+
+        [MenuItem("Urban Jump/3. Build Test Course Scene", priority = 22)]
+        public static void BuildTestCourse() => BuildScene(LevelBuilder.Layout.TestCourse, ScenesFolder + "/TestCourse.unity");
+
+        [MenuItem("Urban Jump/4. Build Level 1 Scene", priority = 23)]
+        public static void BuildLevel1() => BuildScene(LevelBuilder.Layout.Level1, ScenesFolder + "/Level1.unity");
+
+        [MenuItem("Urban Jump/Rebuild Level Geometry (open scene)", priority = 40)]
+        public static void RebuildGeometry()
+        {
+            var lb = Object.FindFirstObjectByType<LevelBuilder>();
+            if (lb == null) { Debug.LogError("[UrbanJump] No LevelBuilder in the open scene."); return; }
+            string scene = SceneManager.GetActiveScene().name;
+            BuildLevelGeometry(lb, scene);
+            WireSceneReferences(lb);
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        }
+
+        // ================================================================== Scene assembly
+
+        static void BuildScene(LevelBuilder.Layout layout, string path)
+        {
+            if (MaterialFactory.Load("Concrete_Wall_A") == null) GenerateAssets();
+            Directory.CreateDirectory(ScenesFolder);
+
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            bool level1 = layout == LevelBuilder.Layout.Level1;
+
+            // ---- Key light (sun at dusk, moon at night; ZoneBlender drives the change in Level 1)
+            // Same values as ZoneBlender's dusk defaults: ~5 deg above the horizon, straight ahead (+Z), warm pink.
+            Light sun = HdrpBridge.CreateLight(null, "Sun", LightType.Directional, Vector3.zero, Quaternion.Euler(5f, 180f, 0f),
+                new Color(1f, 0.72f, 0.62f), 3500f, 0f, 0f, true);
+            var sunData = HdrpBridge.AddComponent(sun.gameObject, "HDAdditionalLightData");
+            HdrpBridge.Set(sunData, "angularDiameter", 1.6f);   // larger, softer sun disc
+            HdrpBridge.Set(sunData, "flareSize", 6f);           // PBR sky halo around the disc
+            HdrpBridge.Set(sunData, "flareFalloff", 3f);
+            HdrpBridge.Set(sunData, "flareTint", new Color(1f, 0.78f, 0.7f));
+            HdrpBridge.Set(sunData, "surfaceTint", new Color(1f, 0.85f, 0.75f));
+            HdrpBridge.Set(sunData, "volumetricDimmer", 1.2f);
+            RenderSettings.sun = sun;
+
+            // ---- Volumes
+            var dusk = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfileFactory.Folder + "/Dusk.asset");
+            var night = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfileFactory.Folder + "/Night.asset");
+            var tunnel = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfileFactory.Folder + "/Tunnel.asset");
+            var low = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfileFactory.Folder + "/LowQuality.asset");
+            var volumes = new GameObject("Volumes").transform;
+            GlobalVolume(volumes, "Volume_Dusk", dusk, 0f, 1f);
+            Volume nightVol = level1 ? GlobalVolume(volumes, "Volume_Night", night, 1f, 0f) : null;
+            var lowVol = GlobalVolume(volumes, "Volume_LowQuality", low, 10f, 1f);
+            lowVol.gameObject.SetActive(false);
+
+            // ---- Level geometry
+            var lb = new GameObject("LevelBuilder").AddComponent<LevelBuilder>();
+            lb.layout = layout;
+            AssignMaterials(lb);
+            BuildLevelGeometry(lb, Path.GetFileNameWithoutExtension(path));
+
+            // Tunnel local volume (sized from the marker the builder leaves).
+            if (level1)
+            {
+                Transform tb = FindDeep(lb.transform, "TunnelVolumeBounds");
+                if (tb != null)
+                {
+                    var tv = new GameObject("Volume_Tunnel");
+                    tv.transform.SetParent(volumes, false);
+                    tv.transform.position = tb.position;
+                    var box = tv.AddComponent<BoxCollider>();
+                    box.isTrigger = true;
+                    box.size = tb.localScale;
+                    tv.layer = 2; // Ignore Raycast: never hit by movement probes
+                    var v = tv.AddComponent<Volume>();
+                    v.isGlobal = false;
+                    v.priority = 2f;
+                    v.blendDistance = 6f;
+                    v.sharedProfile = tunnel;
+                }
+            }
+
+            // ---- Local volumetric fog: the night fog sea and the dusk street haze.
+            var fogObjects = new List<GameObject>();
+            var noise = AssetDatabase.LoadAssetAtPath<Texture3D>(ProceduralTextures.Folder + "/Fog_Noise3D.asset");
+            if (level1)
+            {
+                fogObjects.Add(LocalFog("FogSea", new Vector3(0f, 2f, 402f), new Vector3(700f, 44f, 395f), new Color(0.75f, 0.85f, 0.88f), 5f, noise,
+                    new Vector3(0.012f, 0.004f, 0.02f), new Vector3(22f, 2f, 14f), new Vector3(0.02f, 0.4f, 0.02f)));
+                fogObjects.Add(LocalFog("StreetHaze", new Vector3(0f, 9f, -45f), new Vector3(1000f, 22f, 500f), new Color(0.92f, 0.78f, 0.8f), 35f, noise,
+                    new Vector3(0.006f, 0f, 0.01f), new Vector3(30f, 1.5f, 16f), new Vector3(0.02f, 0.5f, 0.02f)));
+            }
+
+            // ---- Player rig + systems
+            var settings = GetOrCreateMovementSettings();
+            Transform spawn = FindDeep(lb.transform, "SpawnPoint");
+            var rig = CreatePlayer(settings, spawn != null ? spawn : null);
+
+            var game = new GameObject("Game");
+            var boot = game.AddComponent<GameBootstrap>();
+            boot.input = rig.input;
+            boot.lowQualityVolume = lowVol.gameObject;
+            boot.volumetricObjects = fogObjects.ToArray();
+
+            var timer = game.AddComponent<SpeedrunTimer>();
+            timer.input = rig.input;
+            timer.levelId = level1 ? "Level1" : "TestCourse";
+
+            var ghost = game.AddComponent<GhostReplay>();
+            ghost.player = rig.motor;
+            ghost.cameraFeel = rig.feel;
+            ghost.timer = timer;
+            ghost.ghostMaterial = MaterialFactory.Load("Ghost");
+
+            var cps = game.AddComponent<CheckpointSystem>();
+            cps.player = rig.motor;
+            cps.timer = timer;
+            cps.ghost = ghost;
+            cps.startPoint = spawn;
+            cps.killHeight = level1 ? 15f : -20f;
+
+            var dbg = game.AddComponent<DebugOverlay>();
+            dbg.motor = rig.motor;
+            dbg.cameraFeel = rig.feel;
+            dbg.bootstrap = boot;
+
+            if (level1)
+            {
+                var blender = game.AddComponent<ZoneBlender>();
+                blender.player = rig.motor.transform;
+                blender.tunnelStart = FindDeep(lb.transform, "TunnelStart");
+                blender.tunnelEnd = FindDeep(lb.transform, "TunnelEnd");
+                blender.nightVolume = nightVol;
+                blender.keyLight = sun;
+            }
+
+            WireSceneReferences(lb);
+
+            EditorSceneManager.SaveScene(scene, path);
+            AddToBuildSettings(path);
+            Debug.Log($"[UrbanJump] Built {path}");
+        }
+
+        static Volume GlobalVolume(Transform parent, string name, VolumeProfile profile, float priority, float weight)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var v = go.AddComponent<Volume>();
+            v.isGlobal = true;
+            v.priority = priority;
+            v.weight = weight;
+            v.sharedProfile = profile;
+            return v;
+        }
+
+        static GameObject LocalFog(string name, Vector3 center, Vector3 size, Color albedo, float meanFreePath, Texture3D mask, Vector3 scroll, Vector3 tiling, Vector3 fade)
+        {
+            var go = new GameObject(name);
+            go.transform.position = center;
+            Component fog = HdrpBridge.AddComponent(go, "LocalVolumetricFog");
+            if (fog == null) return go;
+            HdrpBridge.SetInStruct(fog, "parameters", "albedo", albedo);
+            HdrpBridge.SetInStruct(fog, "parameters", "meanFreePath", meanFreePath);
+            HdrpBridge.SetInStruct(fog, "parameters", "size", size);
+            HdrpBridge.SetInStruct(fog, "parameters", "volumeMask", mask);
+            HdrpBridge.SetInStruct(fog, "parameters", "textureScrollingSpeed", scroll);
+            HdrpBridge.SetInStruct(fog, "parameters", "textureTiling", tiling);
+            HdrpBridge.SetInStruct(fog, "parameters", "positiveFade", fade);
+            HdrpBridge.SetInStruct(fog, "parameters", "negativeFade", new Vector3(fade.x, 0f, fade.z));
+            HdrpBridge.SetInStruct(fog, "parameters", "distanceFadeStart", 350f);
+            HdrpBridge.SetInStruct(fog, "parameters", "distanceFadeEnd", 700f);
+            return go;
+        }
+
+        struct Rig
+        {
+            public PlayerMotor motor;
+            public PlayerInputHandler input;
+            public CameraFeel feel;
+        }
+
+        static Rig CreatePlayer(MovementSettings settings, Transform spawn)
+        {
+            int playerLayer = Mathf.Max(0, LayerMask.NameToLayer(GameLayers.PlayerName));
+            var player = new GameObject("Player") { layer = playerLayer };
+            if (spawn != null) player.transform.SetPositionAndRotation(spawn.position, spawn.rotation);
+            player.AddComponent<CharacterController>();
+            var input = player.AddComponent<PlayerInputHandler>();
+            var motor = player.AddComponent<PlayerMotor>();
+            player.AddComponent<SlideModule>();
+            player.AddComponent<WallRunModule>();
+            player.AddComponent<MantleModule>();
+            motor.settings = settings;
+
+            var rigGO = new GameObject("CameraRig");
+            var feel = rigGO.AddComponent<CameraFeel>();
+            var pitch = new GameObject("Pitch").transform;
+            pitch.SetParent(rigGO.transform, false);
+            var fx = new GameObject("Effects").transform;
+            fx.SetParent(pitch, false);
+            var camGO = new GameObject("Main Camera") { tag = "MainCamera" };
+            camGO.transform.SetParent(fx, false);
+            var cam = camGO.AddComponent<Camera>();
+            cam.nearClipPlane = 0.03f;
+            cam.farClipPlane = 4000f;
+            camGO.AddComponent<AudioListener>();
+            Component camData = HdrpBridge.AddComponent(camGO, "HDAdditionalCameraData");
+            HdrpBridge.Set(camData, "antialiasing", "TemporalAntialiasing");
+
+            feel.motor = motor;
+            feel.pitchPivot = pitch;
+            feel.effectsPivot = fx;
+            feel.cam = cam;
+            motor.cameraFeel = feel;
+            if (spawn != null) rigGO.transform.position = spawn.position + Vector3.up * settings.standingEyeHeight;
+
+            var armsGO = new GameObject("FPArms");
+            armsGO.transform.SetParent(camGO.transform, false);
+            var arms = armsGO.AddComponent<FPArms>();
+            arms.motor = motor;
+            arms.cameraFeel = feel;
+            arms.sleeveMaterial = MaterialFactory.Load("Arms_Sleeve");
+            arms.skinMaterial = MaterialFactory.Load("Arms_Skin");
+
+            return new Rig { motor = motor, input = input, feel = feel };
+        }
+
+        static void AssignMaterials(LevelBuilder lb)
+        {
+            lb.concreteWall = new[] { MaterialFactory.Load("Concrete_Wall_A"), MaterialFactory.Load("Concrete_Wall_B"), MaterialFactory.Load("Concrete_Wall_C") };
+            lb.concreteFloor = MaterialFactory.Load("Concrete_Floor");
+            lb.concreteDark = MaterialFactory.Load("Concrete_Dark");
+            lb.metalRust = MaterialFactory.Load("Metal_Rust");
+            lb.sodiumLamp = MaterialFactory.Load("Lamp_Sodium");
+            lb.floodLamp = MaterialFactory.Load("Lamp_Flood");
+            lb.windowGlass = MaterialFactory.Load("Window_Glass");
+            lb.cityTower = MaterialFactory.Load("City_Tower");
+            lb.fanMetal = MaterialFactory.Load("Metal_Fan");
+            lb.cable = MaterialFactory.Load("Cable");
+            lb.grimeDecal = MaterialFactory.Load("Decal_Grime");
+            lb.dampDecal = MaterialFactory.Load("Decal_Damp");
+        }
+
+        /// <summary>Builds the geometry and stores every generated mesh inside one asset per scene.</summary>
+        static void BuildLevelGeometry(LevelBuilder lb, string sceneName)
+        {
+            Directory.CreateDirectory(GeneratedFolder);
+            string meshPath = $"{GeneratedFolder}/{sceneName}_Meshes.asset";
+            AssetDatabase.DeleteAsset(meshPath);
+            var container = new Mesh { name = sceneName + "_Meshes" };
+            AssetDatabase.CreateAsset(container, meshPath);
+            var used = new HashSet<string>();
+            lb.meshSink = m =>
+            {
+                string n = m.name;
+                int k = 1;
+                while (!used.Add(n)) n = m.name + "_" + (k++);
+                m.name = n;
+                AssetDatabase.AddObjectToAsset(m, container);
+                return m;
+            };
+
+            lb.Clear();
+            lb.Build();
+            lb.meshSink = null;
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>Hooks up references that point into the generated level (fan airflow -> player).</summary>
+        static void WireSceneReferences(LevelBuilder lb)
+        {
+            var motor = Object.FindFirstObjectByType<PlayerMotor>();
+            foreach (var fan in lb.GetComponentsInChildren<RotatingFan>(true)) fan.player = motor;
+            var cps = Object.FindFirstObjectByType<CheckpointSystem>();
+            if (cps != null && cps.startPoint == null) cps.startPoint = FindDeep(lb.transform, "SpawnPoint");
+        }
+
+        // ================================================================== Project plumbing
+
+        static MovementSettings GetOrCreateMovementSettings()
+        {
+            var s = AssetDatabase.LoadAssetAtPath<MovementSettings>(SettingsPath);
+            if (s != null) return s; // never overwrite your tuning
+            Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath));
+            s = ScriptableObject.CreateInstance<MovementSettings>();
+            AssetDatabase.CreateAsset(s, SettingsPath);
+            AssetDatabase.SaveAssets();
+            return s;
+        }
+
+        static void EnsureLayer(string name, int preferred)
+        {
+            if (LayerMask.NameToLayer(name) >= 0) return;
+            var assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset");
+            if (assets == null || assets.Length == 0) return;
+            var so = new SerializedObject(assets[0]);
+            SerializedProperty layers = so.FindProperty("layers");
+            int slot = -1;
+            if (string.IsNullOrEmpty(layers.GetArrayElementAtIndex(preferred).stringValue)) slot = preferred;
+            for (int i = 8; i < 32 && slot < 0; i++)
+                if (string.IsNullOrEmpty(layers.GetArrayElementAtIndex(i).stringValue)) slot = i;
+            if (slot < 0) { Debug.LogError($"[UrbanJump] No free layer slot for '{name}'."); return; }
+            layers.GetArrayElementAtIndex(slot).stringValue = name;
+            so.ApplyModifiedProperties();
+        }
+
+        /// <summary>
+        /// Makes sure an HDRP asset is assigned. If none is, creates one with volumetrics, decals and
+        /// SSAO enabled. Running Window > Rendering > HDRP Wizard > "Fix All" afterwards is still
+        /// recommended: it also creates HDRP's global settings and default volume.
+        /// </summary>
+        static void EnsureHdrpAsset()
+        {
+            var type = HdrpBridge.FindType(HdrpBridge.Ns + "HDRenderPipelineAsset");
+            if (type == null)
+            {
+                Debug.LogError("[UrbanJump] HDRP package not found. Check Packages/manifest.json.");
+                return;
+            }
+            RenderPipelineAsset current = GraphicsSettings.defaultRenderPipeline;
+            if (current == null || !type.IsInstanceOfType(current))
+            {
+                string path = Root + "/Settings/HDRPAsset.asset";
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                var asset = AssetDatabase.LoadAssetAtPath(path, type) as RenderPipelineAsset;
+                if (asset == null)
+                {
+                    asset = (RenderPipelineAsset)ScriptableObject.CreateInstance(type);
+                    AssetDatabase.CreateAsset(asset, path);
+                }
+                GraphicsSettings.defaultRenderPipeline = asset;
+                for (int i = 0; i < QualitySettings.names.Length; i++)
+                {
+                    QualitySettings.SetQualityLevel(i, false);
+                    QualitySettings.renderPipeline = asset;
+                }
+                current = asset;
+                Debug.Log("[UrbanJump] Created and assigned an HDRP asset. Run Window > Rendering > HDRP Wizard > Fix All once.");
+            }
+
+            // Turn on the features this project relies on.
+            foreach (string feature in new[] { "supportVolumetrics", "supportDecals", "supportSSAO", "supportMotionVectors" })
+                HdrpBridge.SetInStruct(current, "m_RenderPipelineSettings", feature, true);
+            EditorUtility.SetDirty(current);
+        }
+
+        static void AddToBuildSettings(string path)
+        {
+            var list = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+            if (list.Exists(s => s.path == path)) return;
+            if (path.EndsWith("Level1.unity")) list.Insert(0, new EditorBuildSettingsScene(path, true));
+            else list.Add(new EditorBuildSettingsScene(path, true));
+            EditorBuildSettings.scenes = list.ToArray();
+        }
+
+        static Transform FindDeep(Transform root, string name)
+        {
+            if (root.name == name) return root;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                var r = FindDeep(root.GetChild(i), name);
+                if (r != null) return r;
+            }
+            return null;
+        }
+    }
+}

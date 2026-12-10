@@ -1,0 +1,276 @@
+using System;
+using System.Reflection;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace UrbanJump.EditorTools
+{
+    /// <summary>
+    /// Builds the HDRP Volume profiles for each zone. Components and parameters are addressed by
+    /// name (see HdrpBridge for why); any name HDRP doesn't recognise is reported once in the
+    /// console and can be set by hand on the profile asset.
+    ///
+    ///   Dusk      - PBR sky tinted mauve, low warm volumetric haze, olive / teal grade, ACES
+    ///   Night     - near-black sky, dense low fog, colder and heavier grade (blended in by ZoneBlender)
+    ///   Tunnel    - local: indirect light cut down so the shaft is genuinely dark
+    ///   LowQuality - global override toggled with F2: no volumetric fog, no SSAO / contact shadows
+    /// </summary>
+    public static class VolumeProfileFactory
+    {
+        public const string Folder = "Assets/UrbanJump/Settings/Volumes";
+        const string Ns = "UnityEngine.Rendering.HighDefinition.";
+
+        public static VolumeProfile Dusk() => Build("Dusk", p =>
+        {
+            var env = Add(p, "VisualEnvironment");
+            Param(env, "skyType", PbrSkyId());
+            Param(env, "skyAmbientMode", "Dynamic");
+
+            var sky = Add(p, "PhysicallyBasedSky");
+            Param(sky, "horizonTint", new Color(0.92f, 0.66f, 0.74f));   // dusty pink / mauve
+            Param(sky, "zenithTint", new Color(0.42f, 0.54f, 0.58f));    // dark teal-grey
+            Param(sky, "groundTint", new Color(0.24f, 0.22f, 0.22f));
+            Param(sky, "colorSaturation", 0.8f);
+            Param(sky, "horizonZenithShift", -0.25f);
+            Param(sky, "aerosolDensity", 0.045f);                          // hazy
+            Param(sky, "aerosolTint", new Color(0.92f, 0.78f, 0.8f));
+            Param(sky, "aerosolAnisotropy", 0.85f);                        // strong forward scattering = halo around the low sun
+            Param(sky, "exposure", 0.2f);
+
+            var fog = Add(p, "Fog");
+            Param(fog, "enabled", true);
+            Param(fog, "colorMode", "SkyColor");
+            Param(fog, "tint", new Color(1f, 0.88f, 0.9f));
+            Param(fog, "meanFreePath", 230f);
+            Param(fog, "baseHeight", 16f);                                 // densest down in the streets
+            Param(fog, "maximumHeight", 110f);
+            Param(fog, "maxFogDistance", 4000f);
+            Param(fog, "enableVolumetricFog", true);
+            Param(fog, "albedo", new Color(0.93f, 0.82f, 0.84f));
+            Param(fog, "anisotropy", 0.7f);                               // bright glow looking into the sun
+            Param(fog, "globalLightProbeDimmer", 0.8f);
+            Param(fog, "depthExtent", 180f);
+
+            var exp = Add(p, "Exposure");
+            Param(exp, "mode", "AutomaticHistogram");
+            Param(exp, "limitMin", 8.5f);
+            Param(exp, "limitMax", 13.5f);
+            Param(exp, "compensation", -0.3f);
+            Param(exp, "adaptationSpeedDarkToLight", 2.5f);
+            Param(exp, "adaptationSpeedLightToDark", 1.2f);
+
+            Grade(p, night: false);
+
+            var ao = Add(p, "ScreenSpaceAmbientOcclusion");
+            Param(ao, "intensity", 2.2f);
+            Param(ao, "radius", 2.5f);
+            Param(ao, "directLightingStrength", 0.3f);
+
+            var cs = Add(p, "ContactShadows");
+            Param(cs, "enable", true);
+            Param(cs, "length", 0.3f);
+
+            var sh = Add(p, "HDShadowSettings");
+            Param(sh, "maxShadowDistance", 260f);
+        });
+
+        public static VolumeProfile Night() => Build("Night", p =>
+        {
+            var env = Add(p, "VisualEnvironment");
+            Param(env, "skyType", PbrSkyId());
+            Param(env, "skyAmbientMode", "Dynamic");
+
+            var sky = Add(p, "PhysicallyBasedSky");
+            Param(sky, "horizonTint", new Color(0.25f, 0.33f, 0.34f));
+            Param(sky, "zenithTint", new Color(0.05f, 0.07f, 0.08f));
+            Param(sky, "groundTint", new Color(0.1f, 0.12f, 0.12f));
+            Param(sky, "colorSaturation", 0.4f);
+            Param(sky, "horizonZenithShift", 0f);
+            Param(sky, "aerosolDensity", 0.02f);
+            Param(sky, "aerosolTint", new Color(0.7f, 0.8f, 0.82f));
+            Param(sky, "aerosolAnisotropy", 0.6f);
+            Param(sky, "exposure", -3f);                                   // near-black sky
+
+            var fog = Add(p, "Fog");
+            Param(fog, "enabled", true);
+            Param(fog, "colorMode", "SkyColor");
+            Param(fog, "tint", new Color(0.72f, 0.86f, 0.9f));
+            Param(fog, "meanFreePath", 75f);
+            Param(fog, "baseHeight", 23f);                                 // the course sits just above the fog sea
+            Param(fog, "maximumHeight", 55f);
+            Param(fog, "enableVolumetricFog", true);
+            Param(fog, "albedo", new Color(0.66f, 0.78f, 0.8f));
+            Param(fog, "anisotropy", 0.35f);
+            Param(fog, "globalLightProbeDimmer", 0.5f);
+            Param(fog, "depthExtent", 160f);
+
+            var exp = Add(p, "Exposure");
+            Param(exp, "mode", "AutomaticHistogram");
+            Param(exp, "limitMin", -0.5f);
+            Param(exp, "limitMax", 4.5f);
+            Param(exp, "compensation", -0.8f);
+
+            Grade(p, night: true);
+
+            var ao = Add(p, "ScreenSpaceAmbientOcclusion");
+            Param(ao, "intensity", 2.8f);
+            Param(ao, "radius", 3f);
+            Param(ao, "directLightingStrength", 0.4f);
+        });
+
+        public static VolumeProfile Tunnel() => Build("Tunnel", p =>
+        {
+            var ind = Add(p, "IndirectLightingController");
+            Param(ind, "indirectDiffuseLightingMultiplier", 0.18f);
+            Param(ind, "reflectionLightingMultiplier", 0.25f);
+            var fog = Add(p, "Fog");
+            Param(fog, "meanFreePath", 45f);
+        });
+
+        public static VolumeProfile LowQuality() => Build("LowQuality", p =>
+        {
+            var fog = Add(p, "Fog");
+            Param(fog, "enableVolumetricFog", false);
+            var ao = Add(p, "ScreenSpaceAmbientOcclusion");
+            Param(ao, "intensity", 0f);
+            var cs = Add(p, "ContactShadows");
+            Param(cs, "enable", false);
+        });
+
+        /// <summary>The colour pipeline shared by both zones; night is colder, darker and heavier.</summary>
+        static void Grade(VolumeProfile p, bool night)
+        {
+            var tm = Add(p, "Tonemapping");
+            Param(tm, "mode", "ACES");
+
+            var ca = Add(p, "ColorAdjustments");
+            Param(ca, "saturation", night ? -35f : -25f);
+            Param(ca, "contrast", night ? 18f : 14f);
+            Param(ca, "colorFilter", night ? new Color(0.93f, 1f, 0.95f) : new Color(0.97f, 1f, 0.9f));
+
+            // Lift: shadows toward teal-green and slightly crushed. Gamma: midtones toward olive.
+            var lgg = Add(p, "LiftGammaGain");
+            Param(lgg, "lift", night ? new Vector4(0.9f, 1.03f, 1.02f, -0.045f) : new Vector4(0.93f, 1.02f, 1.0f, -0.035f));
+            Param(lgg, "gamma", night ? new Vector4(1.0f, 1.03f, 0.95f, -0.02f) : new Vector4(1.03f, 1.03f, 0.9f, 0f));
+            Param(lgg, "gain", new Vector4(1.0f, 0.99f, 0.95f, 0f));
+
+            var bloom = Add(p, "Bloom");
+            Param(bloom, "intensity", night ? 0.45f : 0.35f);
+            Param(bloom, "scatter", 0.8f);
+            Param(bloom, "threshold", night ? 0.8f : 0.6f);
+            Param(bloom, "tint", night ? new Color(0.85f, 0.95f, 1f) : new Color(1f, 0.88f, 0.84f));
+            Param(bloom, "highQualityFiltering", true);
+
+            var vig = Add(p, "Vignette");
+            Param(vig, "intensity", night ? 0.45f : 0.38f);
+            Param(vig, "smoothness", 0.45f);
+            Param(vig, "color", Color.black);
+
+            var grain = Add(p, "FilmGrain");
+            Param(grain, "type", "Thin1");
+            Param(grain, "intensity", night ? 0.3f : 0.22f);
+            Param(grain, "response", 0.8f);
+
+            var chroma = Add(p, "ChromaticAberration");
+            Param(chroma, "intensity", 0.08f);
+
+            var mb = Add(p, "MotionBlur");
+            Param(mb, "intensity", 0.45f);
+            Param(mb, "maximumVelocity", 220f);
+            Param(mb, "minimumVelocity", 2f);
+            Param(mb, "cameraRotationVelocityClamp", 0.08f); // keep fast mouse flicks readable
+
+            var ld = Add(p, "LensDistortion");
+            Param(ld, "intensity", 0.12f);                    // positive = slight barrel
+            Param(ld, "scale", 1.0f);
+
+            var dof = Add(p, "DepthOfField");
+            Param(dof, "focusMode", "Off");
+        }
+
+        // ================================================================== Plumbing
+
+        static VolumeProfile Build(string name, Action<VolumeProfile> fill)
+        {
+            System.IO.Directory.CreateDirectory(Folder);
+            string path = Folder + "/" + name + ".asset";
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, path);
+            }
+            else
+            {
+                // Rebuild in place so scenes keep their reference.
+                foreach (var c in profile.components.ToArray())
+                    if (c != null) UnityEngine.Object.DestroyImmediate(c, true);
+                profile.components.Clear();
+            }
+            fill(profile);
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
+            return profile;
+        }
+
+        static VolumeComponent Add(VolumeProfile p, string typeName)
+        {
+            Type t = HdrpBridge.FindType(Ns + typeName);
+            if (t == null)
+            {
+                HdrpBridge.WarnOnce("vc:" + typeName, $"[UrbanJump] Volume component '{typeName}' not found in this HDRP version; skipped.");
+                return null;
+            }
+            VolumeComponent c = p.Add(t, false);
+            c.name = typeName;
+            AssetDatabase.AddObjectToAsset(c, p);
+            return c;
+        }
+
+        /// <summary>Sets a volume parameter by field name and enables its override checkbox.</summary>
+        static void Param(VolumeComponent c, string field, object value)
+        {
+            if (c == null) return;
+            FieldInfo f = c.GetType().GetField(field, BindingFlags.Public | BindingFlags.Instance);
+            if (f == null || !(f.GetValue(c) is VolumeParameter param))
+            {
+                HdrpBridge.WarnOnce(c.GetType().Name + "." + field, $"[UrbanJump] {c.GetType().Name}.{field} not found; set it by hand on the profile if you want it.");
+                return;
+            }
+            PropertyInfo vp = param.GetType().GetProperty("value", BindingFlags.Public | BindingFlags.Instance);
+            object v = value;
+            Type target = vp?.PropertyType;
+            try
+            {
+                if (target == null) throw new Exception("no value property");
+                if (target.IsEnum) v = value is string s ? Enum.Parse(target, s, true) : Enum.ToObject(target, value);
+                else if (target == typeof(float) && !(value is float)) v = Convert.ToSingle(value);
+                else if (target == typeof(int) && !(value is int)) v = Convert.ToInt32(value);
+                else if (target == typeof(Vector4) && value is Color col) v = (Vector4)col;
+                vp.SetValue(param, v);
+                param.overrideState = true;
+            }
+            catch (Exception e)
+            {
+                HdrpBridge.WarnOnce(c.GetType().Name + "." + field, $"[UrbanJump] Could not set {c.GetType().Name}.{field}: {e.InnerException?.Message ?? e.Message}");
+            }
+        }
+
+        /// <summary>The VisualEnvironment sky id for the physically based sky (read from HDRP, fallback 4).</summary>
+        static int PbrSkyId()
+        {
+            Type sky = HdrpBridge.FindType(Ns + "PhysicallyBasedSky");
+            if (sky != null)
+            {
+                foreach (object attr in sky.GetCustomAttributes(true))
+                {
+                    if (attr.GetType().Name != "SkyUniqueID") continue;
+                    object id = attr.GetType().GetField("uniqueID")?.GetValue(attr);
+                    if (id is int i) return i;
+                }
+            }
+            return 4;
+        }
+    }
+}
