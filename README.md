@@ -11,6 +11,9 @@ re-tuned in code.
 
 ## 1. Opening the project
 
+> **New to Unity?** Follow [BEGINNERS_SETUP.md](BEGINNERS_SETUP.md) instead. It walks through every
+> click, from installing Unity to playing the level, in plain language.
+
 1. Install **Unity 6000.0 LTS** (made against 6000.0.58f1; any 6000.0.x should work) with HDRP support.
 2. Open the folder in Unity Hub. Unity resolves the packages in `Packages/manifest.json`
    (HDRP 17.0.x, Input System 1.14.x).
