@@ -11,7 +11,7 @@ namespace UrbanJump
     /// 1 at the exit). It drives:
     ///   - the night Volume's weight (the storm volume stays at weight 1 underneath; night has higher
     ///     priority, so weight t lerps every overridden parameter: sky, fog, grade, exposure...)
-    ///   - the single directional light: diffuse overcast daylight to cold blue-green moon (rotation,
+    ///   - the single directional light: diffuse overcast daylight to a pale moon (rotation,
     ///     colour and intensity; the swap is hidden while you're inside the tunnel).
     ///
     /// Before the tunnel it also runs the storm: rain that follows the player and lightning
@@ -51,7 +51,7 @@ namespace UrbanJump
         [Header("Night moon")]
         [Tooltip("Behind and to the left of the run, so the faces of pillars and the giant wall you're heading toward are lit.")]
         public Vector3 nightEuler = new Vector3(35f, 30f, 0f);
-        public Color nightColor = new Color(0.62f, 0.8f, 0.82f);
+        public Color nightColor = new Color(0.88f, 0.9f, 0.95f);
         [Tooltip("Lux. Stylised: far brighter than a real moon so the course reads (night exposure is EV 1).")]
         public float nightIntensity = 10f;
 

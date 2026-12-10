@@ -68,7 +68,7 @@ namespace UrbanJump.EditorTools
             // EV 11.5 (storm) to EV 1 (night), and physical nits would be invisible in one and a
             // giant bloom in the other. Above the bloom threshold, so they glow everywhere.
             s.sodiumLamp = Emissive("Lamp_Sodium", new Color(1f, 0.55f, 0.2f), 5f);
-            s.floodLamp = Emissive("Lamp_Flood", new Color(0.8f, 0.92f, 1f), 7f);
+            s.floodLamp = Emissive("Lamp_Flood", new Color(0.92f, 0.95f, 1f), 7f);
 
             s.cityTower = Lit("City_Tower", new Color(0.32f, 0.33f, 0.33f), 0f, 0.2f);
             s.cityTower.SetTexture("_BaseColorMap", t.board.albedo);

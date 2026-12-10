@@ -174,7 +174,7 @@ namespace UrbanJump.EditorTools
             var noise = AssetDatabase.LoadAssetAtPath<Texture3D>(ProceduralTextures.Folder + "/Fog_Noise3D.asset");
             if (level1)
             {
-                fogObjects.Add(LocalFog("FogSea", new Vector3(0f, 2f, 402f), new Vector3(700f, 44f, 395f), new Color(0.75f, 0.85f, 0.88f), 5f, noise,
+                fogObjects.Add(LocalFog("FogSea", new Vector3(0f, 2f, 402f), new Vector3(700f, 44f, 395f), new Color(0.82f, 0.83f, 0.85f), 5f, noise,
                     new Vector3(0.012f, 0.004f, 0.02f), new Vector3(22f, 2f, 14f), new Vector3(0.02f, 0.4f, 0.02f)));
                 fogObjects.Add(LocalFog("StreetHaze", new Vector3(0f, 9f, -45f), new Vector3(1000f, 22f, 500f), new Color(0.8f, 0.83f, 0.85f), 35f, noise,
                     new Vector3(0.006f, 0f, 0.01f), new Vector3(30f, 1.5f, 16f), new Vector3(0.02f, 0.5f, 0.02f)));

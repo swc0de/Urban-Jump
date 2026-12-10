@@ -91,21 +91,21 @@ namespace UrbanJump.EditorTools
             Param(env, "skyAmbientMode", "Dynamic");
 
             var sky = Add(p, "GradientSky");
-            Param(sky, "top", new Color(0.03f, 0.04f, 0.05f));
-            Param(sky, "middle", new Color(0.12f, 0.14f, 0.15f));     // faint city glow at the horizon
-            Param(sky, "bottom", new Color(0.05f, 0.06f, 0.06f));
+            Param(sky, "top", new Color(0.035f, 0.035f, 0.04f));      // neutral: no colour cast at night
+            Param(sky, "middle", new Color(0.13f, 0.13f, 0.135f));    // faint city glow at the horizon
+            Param(sky, "bottom", new Color(0.05f, 0.05f, 0.05f));
             Param(sky, "gradientDiffusion", 1f);
             Param(sky, "exposure", 2.5f);                             // dim, but enough fill that shadows aren't pure black
 
             var fog = Add(p, "Fog");
             Param(fog, "enabled", true);
             Param(fog, "colorMode", "SkyColor");
-            Param(fog, "tint", new Color(0.72f, 0.86f, 0.9f));
+            Param(fog, "tint", new Color(0.92f, 0.93f, 0.95f));
             Param(fog, "meanFreePath", 75f);
             Param(fog, "baseHeight", 23f);                                 // the course sits just above the fog sea
             Param(fog, "maximumHeight", 55f);
             Param(fog, "enableVolumetricFog", true);
-            Param(fog, "albedo", new Color(0.66f, 0.78f, 0.8f));
+            Param(fog, "albedo", new Color(0.8f, 0.81f, 0.83f));
             Param(fog, "anisotropy", 0.35f);
             Param(fog, "globalLightProbeDimmer", 0.5f);
             Param(fog, "depthExtent", 160f);
@@ -132,7 +132,7 @@ namespace UrbanJump.EditorTools
             Param(ind, "indirectDiffuseLightingMultiplier", 0.012f);
             Param(ind, "reflectionLightingMultiplier", 0.03f);
             var fog = Add(p, "Fog");
-            Param(fog, "meanFreePath", 45f);
+            Param(fog, "meanFreePath", 140f);
             // Dark-adapted exposure inside, reached quickly so the entrance isn't a black wall.
             var exp = Add(p, "Exposure");
             Param(exp, "mode", "AutomaticHistogram");
@@ -210,21 +210,21 @@ namespace UrbanJump.EditorTools
             var ca = Add(p, "ColorAdjustments");
             Param(ca, "saturation", night ? -35f : -25f);
             Param(ca, "contrast", night ? 18f : 14f);
-            Param(ca, "colorFilter", night ? new Color(0.97f, 1f, 1.02f) : new Color(1f, 1f, 0.98f));
+            Param(ca, "colorFilter", new Color(1f, 1f, 0.98f));       // night uses the storm's grade: no teal cast
 
             // Lift: shadows toward teal-green and slightly crushed. Gamma: midtones toward olive.
             var lgg = Add(p, "LiftGammaGain");
             // Kept subtle: these colours are applied as offsets from their luminance, so a few percent
             // already reads as a strong cast (the first version turned everything green).
-            Param(lgg, "lift", night ? new Vector4(0.98f, 1.0f, 1.02f, -0.03f) : new Vector4(0.99f, 1.0f, 1.01f, -0.03f));
-            Param(lgg, "gamma", night ? new Vector4(1.0f, 1.0f, 1.01f, -0.01f) : new Vector4(1.01f, 1.0f, 0.985f, 0f));
+            Param(lgg, "lift", new Vector4(0.99f, 1.0f, 1.01f, -0.03f));
+            Param(lgg, "gamma", new Vector4(1.01f, 1.0f, 0.985f, night ? -0.01f : 0f));
             Param(lgg, "gain", new Vector4(1f, 1f, 1f, 0f));
 
             var bloom = Add(p, "Bloom");
             Param(bloom, "intensity", night ? 0.45f : 0.18f);
             Param(bloom, "scatter", night ? 0.8f : 0.65f);
             Param(bloom, "threshold", night ? 0.8f : 1.0f);
-            Param(bloom, "tint", night ? new Color(0.85f, 0.95f, 1f) : new Color(1f, 0.88f, 0.84f));
+            Param(bloom, "tint", night ? new Color(0.97f, 0.98f, 1f) : new Color(1f, 0.88f, 0.84f));
             Param(bloom, "highQualityFiltering", true);
 
             var vig = Add(p, "Vignette");

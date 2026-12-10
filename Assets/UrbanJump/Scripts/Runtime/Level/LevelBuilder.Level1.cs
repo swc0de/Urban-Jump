@@ -23,9 +23,9 @@ namespace UrbanJump
     public partial class LevelBuilder
     {
         static readonly Color SodiumColor = new Color(1f, 0.58f, 0.24f);
-        static readonly Color FloodColor = new Color(0.78f, 0.9f, 1f);
+        static readonly Color FloodColor = new Color(0.92f, 0.95f, 1f);
         static readonly Color TunnelWarm = new Color(1f, 0.75f, 0.5f);
-        static readonly Color TunnelCold = new Color(0.65f, 0.85f, 0.95f);
+        static readonly Color TunnelCold = new Color(0.88f, 0.92f, 0.97f);
 
         void BuildLevel1()
         {
@@ -209,18 +209,26 @@ namespace UrbanJump
             Beak(new Vector3(-5f, 51f, 146f), Vector3.back, 3f, 1.2f);
             Beak(new Vector3(13f, 51f, 146f), Vector3.back, 3f, 1.2f);
 
-            // Ceiling lights every 8 m: warm near the storm end, cold near the night end.
-            // Sized for the tunnel's EV 3 exposure (see VolumeProfileFactory.Tunnel).
+            // Pendant lights every 8 m, all hung 3.5 m above the local floor (clear of the camera at the top of a jump) so every stretch of the
+            // tunnel is lit the same (ceiling-mounted lights were 4 m up at the ends and 8 m up over
+            // the slope, which made the low exit section blinding). Warm near the storm end, cooler
+            // near the night end. Sized for the tunnel's EV 3 exposure (VolumeProfileFactory.Tunnel).
             for (int i = 0; i < 8; i++)
             {
                 float z = 151f + i * 8f;
                 float ceiling = z < 192f ? 36.4f : 32.4f;
-                float t = i / 7f;
-                Color c = Color.Lerp(TunnelWarm, TunnelCold, t);
+                float floor = z < 152f ? 32.4f : z > 192f ? 28.4f : Mathf.Lerp(32.4f, 28.4f, (z - 152f) / 40f);
+                float lampY = floor + 3.5f;
+                Color c = Color.Lerp(TunnelWarm, TunnelCold, i / 7f);
                 bool warm = i < 4;
-                EmissiveBox(warm ? "TunnelStripsWarm" : "TunnelStripsCold", new Vector3(4f, ceiling - 0.04f, z), new Vector3(0.18f, 0.06f, 1.4f),
+                EmissiveBox(warm ? "TunnelStripsWarm" : "TunnelStripsCold", new Vector3(4f, lampY, z), new Vector3(0.18f, 0.06f, 1.4f),
                     warm ? sodiumLamp : floodLamp, Quaternion.identity);
-                AddLight("TunnelLight_" + i, LightType.Point, new Vector3(4f, ceiling - 0.4f, z), Quaternion.identity, c, 12000f, 18f);
+                if (ceiling - lampY > 0.15f)
+                    EmissiveBox("TunnelPendants", new Vector3(4f, (ceiling + lampY) * 0.5f, z), new Vector3(0.03f, ceiling - lampY, 0.03f), cable, Quaternion.identity);
+                Light l = AddLight("TunnelLight_" + i, LightType.Point, new Vector3(4f, lampY - 0.25f, z), Quaternion.identity, c, 2600f, 14f);
+                // Keep the lamps from lighting the tunnel haze into a white-out.
+                System.Type hdLight = HdrpBridge.FindType(HdrpBridge.Ns + "HDAdditionalLightData");
+                if (l != null && hdLight != null) HdrpBridge.Set(l.GetComponent(hdLight), "volumetricDimmer", 0.25f);
             }
 
             Marker("TunnelStart", new Vector3(4f, 32.4f, 146f), 0f);
