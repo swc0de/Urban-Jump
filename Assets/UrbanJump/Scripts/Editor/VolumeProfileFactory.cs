@@ -322,8 +322,6 @@ namespace UrbanJump.EditorTools
             }
         }
 
-        /// <summary>The VisualEnvironment sky id for the physically based sky (read from HDRP, fallback 4).</summary>
-
         /// <summary>The VisualEnvironment sky id of a sky type (read from its SkyUniqueID attribute).</summary>
         static int SkyId(string skyTypeName, int fallback)
         {
