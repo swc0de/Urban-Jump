@@ -111,9 +111,12 @@ namespace UrbanJump.EditorTools
             bool level1 = layout == LevelBuilder.Layout.Level1;
 
             // ---- Key light (sun at dusk, moon at night; ZoneBlender drives the change in Level 1)
-            // Same values as ZoneBlender's dusk defaults: ~5 deg above the horizon, straight ahead (+Z), warm pink.
-            Light sun = HdrpBridge.CreateLight(null, "Sun", LightType.Directional, Vector3.zero, Quaternion.Euler(5f, 180f, 0f),
-                new Color(1f, 0.72f, 0.62f), 3500f, 0f, 0f, true);
+            // Same values as ZoneBlender's dusk defaults: 8 deg above the horizon, ahead and a little left
+            // of the run (+Z), so the corridor's right-hand wall catches warm light instead of being a
+            // black silhouette. Intensity is a real sun's: the physically based sky derives both its own
+            // brightness (all of the ambient light) and the sun's orange sunset colour from it.
+            Light sun = HdrpBridge.CreateLight(null, "Sun", LightType.Directional, Vector3.zero, Quaternion.Euler(8f, 160f, 0f),
+                new Color(1f, 0.86f, 0.76f), 80000f, 0f, 0f, true);
             var sunData = HdrpBridge.AddComponent(sun.gameObject, "HDAdditionalLightData");
             HdrpBridge.Set(sunData, "angularDiameter", 1.6f);   // larger, softer sun disc
             HdrpBridge.Set(sunData, "flareSize", 6f);           // PBR sky halo around the disc

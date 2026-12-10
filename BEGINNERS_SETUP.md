@@ -533,9 +533,9 @@ If the **real** look (F3 off) is too dark or too bright:
 1. Stop playing.
 2. In the **Hierarchy**, click the small arrow next to **Volumes** to open it, then click
    **Volume_Dusk** (or **Volume_Night** if the problem is in the night part of the level).
-3. In the **Inspector**, find the **Exposure** section (click its title to expand it). **Compensation** starts at `0.3`
-   (dusk) or `-0.8` (night). **Raise it** by 1 or 2 (for example `0.3` → `1.5`) if it's too
-   dark, or **lower it** (for example `0.3` → `-1`) if it's too bright. You can do this while
+3. In the **Inspector**, find the **Exposure** section (click its title to expand it). **Compensation** starts at `0`
+   (dusk) or `-0.8` (night). **Raise it** by 1 or 2 (for example `0` → `1.5`) if it's too
+   dark, or **lower it** (for example `0` → `-1`) if it's too bright. You can do this while
    playing and the change is kept.
 4. Tell whoever gave you the project, so the default can be fixed.
 

@@ -230,7 +230,7 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
   `Assets/UrbanJump/Textures/` and assign them on the `Concrete_*` / `Metal_Rust` materials.
   Running **Generate Assets** again only overwrites the procedural textures it owns.
 - **Lighting**:
-  - **Dusk**: a 5° sun (3500 lux) with physically based sky, volumetric fog and a warm haze.
+  - **Dusk**: an 8° sun (80 000 lux before the atmosphere reddens and dims it) with physically based sky, volumetric fog and a warm haze.
   - **Night**: a 6-lux moon, a sodium-lit gate, a cold floodlight and a local fog sea.
 - **Post-processing** (`VolumeProfileFactory.cs`):
   - ACES tonemapping;

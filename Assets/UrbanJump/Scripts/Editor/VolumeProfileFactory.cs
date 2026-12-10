@@ -56,9 +56,9 @@ namespace UrbanJump.EditorTools
 
             var exp = Add(p, "Exposure");
             Param(exp, "mode", "AutomaticHistogram");
-            Param(exp, "limitMin", 6f);
-            Param(exp, "limitMax", 11f);       // a lower ceiling stops the sun in view from crushing everything else to black
-            Param(exp, "compensation", 0.3f);
+            Param(exp, "limitMin", 7f);
+            Param(exp, "limitMax", 14f);       // wide range: the histogram ignores the brightest pixels (sun disc)
+            Param(exp, "compensation", 0f);
             Param(exp, "adaptationSpeedDarkToLight", 2.5f);
             Param(exp, "adaptationSpeedLightToDark", 1.2f);
 

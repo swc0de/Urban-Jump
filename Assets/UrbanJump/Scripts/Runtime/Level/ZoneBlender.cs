@@ -27,10 +27,11 @@ namespace UrbanJump
         public Light keyLight;
 
         [Header("Dusk sun")]
-        public Vector3 duskEuler = new Vector3(5f, 180f, 0f);
-        public Color duskColor = new Color(1f, 0.72f, 0.62f);
-        [Tooltip("Lux.")]
-        public float duskIntensity = 3500f;
+        public Vector3 duskEuler = new Vector3(8f, 160f, 0f);
+        public Color duskColor = new Color(1f, 0.86f, 0.76f);
+        [Tooltip("Lux. A real sun's intensity: the physically based sky reddens and dims it near the horizon " +
+                 "and takes its own brightness (the scene's ambient light) from it, so a weak sun means a black scene.")]
+        public float duskIntensity = 80000f;
 
         [Header("Night moon")]
         public Vector3 nightEuler = new Vector3(38f, 120f, 0f);
