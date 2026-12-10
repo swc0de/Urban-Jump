@@ -119,11 +119,11 @@ namespace UrbanJump.EditorTools
                 new Color(1f, 0.86f, 0.76f), 80000f, 0f, 0f, true);
             var sunData = HdrpBridge.AddComponent(sun.gameObject, "HDAdditionalLightData");
             HdrpBridge.Set(sunData, "angularDiameter", 1.6f);   // larger, softer sun disc
-            HdrpBridge.Set(sunData, "flareSize", 6f);           // PBR sky halo around the disc
-            HdrpBridge.Set(sunData, "flareFalloff", 3f);
+            HdrpBridge.Set(sunData, "flareSize", 2.5f);         // PBR sky halo around the disc
+            HdrpBridge.Set(sunData, "flareFalloff", 5f);
             HdrpBridge.Set(sunData, "flareTint", new Color(1f, 0.78f, 0.7f));
             HdrpBridge.Set(sunData, "surfaceTint", new Color(1f, 0.85f, 0.75f));
-            HdrpBridge.Set(sunData, "volumetricDimmer", 1.2f);
+            HdrpBridge.Set(sunData, "volumetricDimmer", 0.3f);  // the sun is 80k lux: keep its in-scattering from flooding the fog
             RenderSettings.sun = sun;
 
             // ---- Volumes

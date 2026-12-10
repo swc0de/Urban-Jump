@@ -44,13 +44,13 @@ namespace UrbanJump.EditorTools
             Param(fog, "enabled", true);
             Param(fog, "colorMode", "SkyColor");
             Param(fog, "tint", new Color(1f, 0.88f, 0.9f));
-            Param(fog, "meanFreePath", 230f);
+            Param(fog, "meanFreePath", 450f);                              // thinner: the haze was swallowing the sun-facing view
             Param(fog, "baseHeight", 16f);                                 // densest down in the streets
             Param(fog, "maximumHeight", 110f);
             Param(fog, "maxFogDistance", 4000f);
             Param(fog, "enableVolumetricFog", true);
             Param(fog, "albedo", new Color(0.93f, 0.82f, 0.84f));
-            Param(fog, "anisotropy", 0.7f);                               // bright glow looking into the sun
+            Param(fog, "anisotropy", 0.3f);                               // mild glow toward the sun (0.7 blew the whole view out)
             Param(fog, "globalLightProbeDimmer", 0.8f);
             Param(fog, "depthExtent", 180f);
 
@@ -202,9 +202,9 @@ namespace UrbanJump.EditorTools
             Param(lgg, "gain", new Vector4(1.0f, 0.99f, 0.95f, 0f));
 
             var bloom = Add(p, "Bloom");
-            Param(bloom, "intensity", night ? 0.45f : 0.35f);
-            Param(bloom, "scatter", 0.8f);
-            Param(bloom, "threshold", night ? 0.8f : 0.6f);
+            Param(bloom, "intensity", night ? 0.45f : 0.18f);
+            Param(bloom, "scatter", night ? 0.8f : 0.65f);
+            Param(bloom, "threshold", night ? 0.8f : 1.0f);
             Param(bloom, "tint", night ? new Color(0.85f, 0.95f, 1f) : new Color(1f, 0.88f, 0.84f));
             Param(bloom, "highQualityFiltering", true);
 

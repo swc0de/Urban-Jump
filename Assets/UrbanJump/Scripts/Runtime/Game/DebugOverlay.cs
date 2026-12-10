@@ -48,7 +48,7 @@ namespace UrbanJump
             if (!visible || motor == null) return;
             if (_style == null)
             {
-                _style = new GUIStyle(GUI.skin.label) { font = MonoFont.Get(15), fontSize = 15, richText = true };
+                _style = new GUIStyle(GUI.skin.label) { fontSize = 15, richText = true };
                 _style.normal.textColor = new Color(0.9f, 0.95f, 0.9f, 0.95f);
                 _pixel = new Texture2D(1, 1);
                 _pixel.SetPixel(0, 0, Color.white);

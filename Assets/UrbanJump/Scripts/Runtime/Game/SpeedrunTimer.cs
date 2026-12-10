@@ -98,8 +98,9 @@ namespace UrbanJump
             if (!showTimer) return;
             if (_style == null)
             {
-                Font mono = MonoFont.Get(fontSize);
-                _style = new GUIStyle(GUI.skin.label) { font = mono, fontSize = fontSize, alignment = TextAnchor.UpperRight };
+                // Default UI font: OS fonts made with Font.CreateDynamicFontFromOSFont rendered the wrong
+                // text in Unity 6's IMGUI (labels showed "Gizmos").
+                _style = new GUIStyle(GUI.skin.label) { fontSize = fontSize, alignment = TextAnchor.UpperRight };
                 _styleSmall = new GUIStyle(_style) { fontSize = Mathf.RoundToInt(fontSize * 0.7f) };
             }
 
@@ -120,23 +121,6 @@ namespace UrbanJump
             string sub = PersonalBest > 0 ? "PB " + Format(PersonalBest) : "PB --:--.---";
             if (State == TimerState.Finished) sub = (LastRunWasPB ? "NEW PB   " : "") + sub + "   [R] restart";
             GUI.Label(r, sub, _styleSmall);
-        }
-    }
-
-    /// <summary>Thin monospace OS font for the timer / debug overlay, with fallbacks.</summary>
-    public static class MonoFont
-    {
-        static Font s_font;
-        public static Font Get(int size)
-        {
-            if (s_font == null)
-            {
-                s_font = Font.CreateDynamicFontFromOSFont(new[]
-                {
-                    "JetBrains Mono Light", "Consolas", "Menlo", "SF Mono", "DejaVu Sans Mono", "Liberation Mono", "Courier New"
-                }, size);
-            }
-            return s_font;
         }
     }
 }
