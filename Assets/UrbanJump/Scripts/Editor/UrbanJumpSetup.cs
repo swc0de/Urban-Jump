@@ -73,6 +73,7 @@ namespace UrbanJump.EditorTools
                 VolumeProfileFactory.Night();
                 VolumeProfileFactory.Tunnel();
                 VolumeProfileFactory.LowQuality();
+                VolumeProfileFactory.TestBright();
                 GetOrCreateMovementSettings();
                 AssetDatabase.SaveAssets();
             }
@@ -127,11 +128,15 @@ namespace UrbanJump.EditorTools
             var night = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfileFactory.Folder + "/Night.asset");
             var tunnel = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfileFactory.Folder + "/Tunnel.asset");
             var low = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfileFactory.Folder + "/LowQuality.asset");
+            var bright = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfileFactory.Folder + "/TestBright.asset");
+            if (bright == null) bright = VolumeProfileFactory.TestBright();
             var volumes = new GameObject("Volumes").transform;
             GlobalVolume(volumes, "Volume_Dusk", dusk, 0f, 1f);
             Volume nightVol = level1 ? GlobalVolume(volumes, "Volume_Night", night, 1f, 0f) : null;
             var lowVol = GlobalVolume(volumes, "Volume_LowQuality", low, 10f, 1f);
             lowVol.gameObject.SetActive(false);
+            // Temporary clear-daylight override (F3). Highest priority so it wins over every zone.
+            var brightVol = GlobalVolume(volumes, "Volume_TestBright", bright, 20f, 1f);
 
             // ---- Level geometry
             var lb = new GameObject("LevelBuilder").AddComponent<LevelBuilder>();
@@ -204,15 +209,15 @@ namespace UrbanJump.EditorTools
             dbg.cameraFeel = rig.feel;
             dbg.bootstrap = boot;
 
-            if (level1)
-            {
-                var blender = game.AddComponent<ZoneBlender>();
-                blender.player = rig.motor.transform;
-                blender.tunnelStart = FindDeep(lb.transform, "TunnelStart");
-                blender.tunnelEnd = FindDeep(lb.transform, "TunnelEnd");
-                blender.nightVolume = nightVol;
-                blender.keyLight = sun;
-            }
+            // Drives the sun (and in Level 1 the dusk -> night blend) and the F3 test-lighting mode.
+            var blender = game.AddComponent<ZoneBlender>();
+            blender.player = rig.motor.transform;
+            blender.tunnelStart = level1 ? FindDeep(lb.transform, "TunnelStart") : null;
+            blender.tunnelEnd = level1 ? FindDeep(lb.transform, "TunnelEnd") : null;
+            blender.nightVolume = nightVol;
+            blender.keyLight = sun;
+            blender.brightVolume = brightVol;
+            boot.zoneBlender = blender;
 
             WireSceneReferences(lb);
 

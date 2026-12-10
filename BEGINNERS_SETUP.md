@@ -376,10 +376,11 @@ The **timer starts the moment you press a movement key**. Just looking around do
 | Restart the run | **R** | **View** / **Share** button |
 | Show the debug info panel | **F1** | — |
 | Switch to low quality (more FPS) | **F2** | — |
+| Bright blue-sky test lighting on/off | **F3** | — |
 | Show/hide your best-run ghost | **G** | — |
 | Free the mouse | **Esc** (click the game to recapture it) | — |
 
-> 💻 **Laptop tip:** if **F1** or **F2** turns on a laptop feature (brightness, volume) instead,
+> 💻 **Laptop tip:** if **F1**, **F2** or **F3** turns on a laptop feature (brightness, volume) instead,
 > hold the **Fn** key while pressing them (for example **Fn + F1**).
 
 ### The moves, with examples
@@ -518,14 +519,23 @@ switched on.
 
 ### The screen is completely black, or blindingly white
 
-The lighting values haven't been fine-tuned on every computer yet.
+The real dusk and night lighting is still being tuned. For now the game starts in **test
+lighting** (a plain blue sky with bright sunshine) so you can see what you're doing.
+
+- Press **F3** while playing to switch between the test lighting and the real dusk/night look.
+  Your choice is remembered.
+- If you built the level before the test lighting was added and don't see a blue sky, download
+  the latest version of the project (Step 1), replace the old `Assets` folder, and run **Urban
+  Jump > Build Everything** again.
+
+If the **real** look (F3 off) is too dark or too bright:
 
 1. Stop playing.
 2. In the **Hierarchy**, click the small arrow next to **Volumes** to open it, then click
    **Volume_Dusk** (or **Volume_Night** if the problem is in the night part of the level).
-3. In the **Inspector**, find the **Exposure** section (click its title to expand it). **Compensation** starts at `-0.3`
-   (dusk) or `-0.8` (night). **Raise it** by 1 or 2 (for example `-0.3` → `1.5`) if it's too
-   dark, or **lower it** (for example `-0.3` → `-1.5`) if it's too bright. You can do this while
+3. In the **Inspector**, find the **Exposure** section (click its title to expand it). **Compensation** starts at `0.3`
+   (dusk) or `-0.8` (night). **Raise it** by 1 or 2 (for example `0.3` → `1.5`) if it's too
+   dark, or **lower it** (for example `0.3` → `-1`) if it's too bright. You can do this while
    playing and the change is kept.
 4. Tell whoever gave you the project, so the default can be fixed.
 

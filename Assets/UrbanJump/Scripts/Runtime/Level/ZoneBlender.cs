@@ -12,6 +12,10 @@ namespace UrbanJump
     ///     priority, so weight t lerps every overridden parameter: sky, fog, grade, exposure...)
     ///   - the single directional light: low warm-pink sun to cold blue-green moon (rotation,
     ///     colour and intensity; the swap is hidden while you're inside the tunnel).
+    ///
+    /// Test lighting (F3, see GameBootstrap): a temporary clear-day mode for testing movement.
+    /// It turns on a top-priority volume (blue gradient sky, no fog, fixed exposure) and puts the
+    /// sun high behind the player. Turn it off to see the real dusk / night look.
     /// </summary>
     [ExecuteAlways]
     public class ZoneBlender : MonoBehaviour
@@ -33,6 +37,15 @@ namespace UrbanJump
         public Color nightColor = new Color(0.62f, 0.8f, 0.82f);
         [Tooltip("Lux. Stylised: brighter than a real moon so the course reads.")]
         public float nightIntensity = 6f;
+
+        [Header("Test lighting (F3)")]
+        [Tooltip("Clear blue-sky daylight for testing movement. Toggle in play with F3.")]
+        public bool brightMode = true;
+        public Volume brightVolume;
+        public Vector3 brightEuler = new Vector3(50f, 30f, 0f);
+        public Color brightColor = new Color(1f, 0.97f, 0.92f);
+        [Tooltip("Lux.")]
+        public float brightIntensity = 30000f;
 
         [Tooltip("Override progress in edit mode to preview the blend (-1 = follow player / off).")]
         [Range(-1f, 1f)] public float previewT = -1f;
@@ -56,7 +69,14 @@ namespace UrbanJump
             Progress = t;
 
             if (nightVolume != null) nightVolume.weight = t;
-            if (keyLight != null)
+            if (brightVolume != null) brightVolume.weight = brightMode ? 1f : 0f;
+            if (keyLight != null && brightMode)
+            {
+                keyLight.transform.rotation = Quaternion.Euler(brightEuler);
+                keyLight.color = brightColor;
+                keyLight.intensity = brightIntensity;
+            }
+            else if (keyLight != null)
             {
                 keyLight.transform.rotation = Quaternion.Slerp(Quaternion.Euler(duskEuler), Quaternion.Euler(nightEuler), t);
                 keyLight.color = Color.Lerp(duskColor, nightColor, t);

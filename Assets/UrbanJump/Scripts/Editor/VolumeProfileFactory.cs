@@ -15,6 +15,8 @@ namespace UrbanJump.EditorTools
     ///   Night     - near-black sky, dense low fog, colder and heavier grade (blended in by ZoneBlender)
     ///   Tunnel    - local: indirect light cut down so the shaft is genuinely dark
     ///   LowQuality - global override toggled with F2: no volumetric fog, no SSAO / contact shadows
+    ///   TestBright - temporary high-priority override toggled with F3: plain blue gradient sky, no fog,
+    ///                fixed daylight exposure and a neutral grade, so movement can be tested in clear light
     /// </summary>
     public static class VolumeProfileFactory
     {
@@ -54,9 +56,9 @@ namespace UrbanJump.EditorTools
 
             var exp = Add(p, "Exposure");
             Param(exp, "mode", "AutomaticHistogram");
-            Param(exp, "limitMin", 8.5f);
-            Param(exp, "limitMax", 13.5f);
-            Param(exp, "compensation", -0.3f);
+            Param(exp, "limitMin", 6f);
+            Param(exp, "limitMax", 11f);       // a lower ceiling stops the sun in view from crushing everything else to black
+            Param(exp, "compensation", 0.3f);
             Param(exp, "adaptationSpeedDarkToLight", 2.5f);
             Param(exp, "adaptationSpeedLightToDark", 1.2f);
 
@@ -126,6 +128,50 @@ namespace UrbanJump.EditorTools
             Param(ind, "reflectionLightingMultiplier", 0.25f);
             var fog = Add(p, "Fog");
             Param(fog, "meanFreePath", 45f);
+        });
+
+        /// <summary>
+        /// Temporary "test lighting": overrides every zone (priority 20) with a clear blue day.
+        /// ZoneBlender raises the sun to 50 deg behind the player at 30 000 lux while this is on.
+        /// Exposure is fixed at EV 13 so lit concrete sits around mid-grey and the sky reads as blue.
+        /// </summary>
+        public static VolumeProfile TestBright() => Build("TestBright", p =>
+        {
+            var env = Add(p, "VisualEnvironment");
+            Param(env, "skyType", SkyId("GradientSky", 3));
+            Param(env, "skyAmbientMode", "Dynamic");
+
+            var sky = Add(p, "GradientSky");
+            Param(sky, "top", new Color(0.16f, 0.38f, 0.85f));
+            Param(sky, "middle", new Color(0.62f, 0.78f, 0.95f));
+            Param(sky, "bottom", new Color(0.42f, 0.42f, 0.44f));
+            Param(sky, "gradientDiffusion", 1f);
+            Param(sky, "exposure", 13.5f);     // sky brightness in EV, matched to the fixed exposure below
+
+            var fog = Add(p, "Fog");
+            Param(fog, "enabled", false);
+            Param(fog, "enableVolumetricFog", false);
+
+            var exp = Add(p, "Exposure");
+            Param(exp, "mode", "Fixed");
+            Param(exp, "fixedExposure", 13f);
+
+            // Undo the moody parts of the grade so surfaces read clearly.
+            var ca = Add(p, "ColorAdjustments");
+            Param(ca, "saturation", 0f);
+            Param(ca, "contrast", 0f);
+            Param(ca, "colorFilter", Color.white);
+            var lgg = Add(p, "LiftGammaGain");
+            Param(lgg, "lift", new Vector4(1f, 1f, 1f, 0f));
+            Param(lgg, "gamma", new Vector4(1f, 1f, 1f, 0f));
+            Param(lgg, "gain", new Vector4(1f, 1f, 1f, 0f));
+            var vig = Add(p, "Vignette");
+            Param(vig, "intensity", 0.2f);
+
+            // Full indirect light everywhere (the tunnel volume normally darkens its interior).
+            var ind = Add(p, "IndirectLightingController");
+            Param(ind, "indirectDiffuseLightingMultiplier", 1f);
+            Param(ind, "reflectionLightingMultiplier", 1f);
         });
 
         public static VolumeProfile LowQuality() => Build("LowQuality", p =>
@@ -258,9 +304,12 @@ namespace UrbanJump.EditorTools
         }
 
         /// <summary>The VisualEnvironment sky id for the physically based sky (read from HDRP, fallback 4).</summary>
-        static int PbrSkyId()
+        static int PbrSkyId() => SkyId("PhysicallyBasedSky", 4);
+
+        /// <summary>The VisualEnvironment sky id of a sky type (read from its SkyUniqueID attribute).</summary>
+        static int SkyId(string skyTypeName, int fallback)
         {
-            Type sky = HdrpBridge.FindType(Ns + "PhysicallyBasedSky");
+            Type sky = HdrpBridge.FindType(Ns + skyTypeName);
             if (sky != null)
             {
                 foreach (object attr in sky.GetCustomAttributes(true))
@@ -270,7 +319,7 @@ namespace UrbanJump.EditorTools
                     if (id is int i) return i;
                 }
             }
-            return 4;
+            return fallback;
         }
     }
 }

@@ -78,6 +78,7 @@ namespace UrbanJump
             _sb.AppendFormat("landing pen.   {0}\n", Flag(motor.LandingPenaltyActive));
             if (cameraFeel != null) _sb.AppendFormat("h-fov          {0,6:0.0}\n", cameraFeel.CurrentHorizontalFov);
             if (bootstrap != null) _sb.AppendFormat("quality (F2)   {0}\n", bootstrap.HighQuality ? "high (volumetrics + AO)" : "low");
+            if (bootstrap != null) _sb.AppendFormat("lighting (F3)  {0}\n", bootstrap.TestLighting ? "test (blue sky)" : "dusk / night");
             _sb.AppendFormat("position       {0:0.0} {1:0.0} {2:0.0}\n", motor.transform.position.x, motor.transform.position.y, motor.transform.position.z);
 
             var box = new Rect(16, 16, 460, 400);

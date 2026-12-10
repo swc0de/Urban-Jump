@@ -14,7 +14,7 @@ namespace UrbanJump
     public class PlayerInputHandler : MonoBehaviour
     {
         InputActionMap _map;
-        InputAction _move, _lookMouse, _lookStick, _jump, _crouch, _restart, _debug, _quality, _ghost, _escape;
+        InputAction _move, _lookMouse, _lookStick, _jump, _crouch, _restart, _debug, _quality, _bright, _ghost, _escape;
 
         /// <summary>Movement stick / WASD, x = strafe, y = forward. Magnitude clamped to 1.</summary>
         public Vector2 Move { get; private set; }
@@ -34,6 +34,7 @@ namespace UrbanJump
         public bool DebugPressedThisFrame { get; private set; }
         public bool QualityPressedThisFrame { get; private set; }
         public bool GhostPressedThisFrame { get; private set; }
+        public bool BrightPressedThisFrame { get; private set; }
 
         /// <summary>True on any frame with gameplay input. Used to start the speedrun timer.</summary>
         public bool AnyGameplayInput { get; private set; }
@@ -74,6 +75,7 @@ namespace UrbanJump
             _debug = _map.AddAction("DebugOverlay", InputActionType.Button, "<Keyboard>/f1");
             _quality = _map.AddAction("QualityToggle", InputActionType.Button, "<Keyboard>/f2");
             _ghost = _map.AddAction("GhostToggle", InputActionType.Button, "<Keyboard>/g");
+            _bright = _map.AddAction("TestLightingToggle", InputActionType.Button, "<Keyboard>/f3");
             _escape = _map.AddAction("ReleaseCursor", InputActionType.Button, "<Keyboard>/escape");
         }
 
@@ -98,6 +100,7 @@ namespace UrbanJump
             DebugPressedThisFrame = _debug.WasPressedThisFrame();
             QualityPressedThisFrame = _quality.WasPressedThisFrame();
             GhostPressedThisFrame = _ghost.WasPressedThisFrame();
+            BrightPressedThisFrame = _bright.WasPressedThisFrame();
 
             AnyGameplayInput = Move.sqrMagnitude > 0.01f || _jump.WasPressedThisFrame() || _crouch.WasPressedThisFrame();
 

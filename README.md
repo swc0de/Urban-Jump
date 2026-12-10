@@ -48,6 +48,7 @@ geometry without touching your lights or settings.
 | Instant restart | R | View/Select |
 | Debug overlay | F1 | |
 | Quality toggle (volumetrics, AO, contact shadows) | F2 | |
+| Test lighting: clear blue sky on/off (**on by default for now**) | F3 | |
 | Toggle ghost | G | |
 | Release / recapture the cursor | Esc / click | |
 
