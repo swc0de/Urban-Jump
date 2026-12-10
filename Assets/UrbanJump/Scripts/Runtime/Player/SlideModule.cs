@@ -33,11 +33,10 @@ namespace UrbanJump
         public bool TryBegin()
         {
             var input = _motor.Input;
-            if (!input.CrouchHeld)
-            {
-                _requireRelease = false;
-                return false;
-            }
+            bool held = input.CrouchHeld;
+            if (!held) _requireRelease = false;
+            // A tap just before landing counts too (buffered like jump).
+            if (!held && !input.CrouchPressedWithin(S.slideInputBuffer)) return false;
             if (_requireRelease || !_motor.IsGrounded) return false;
 
             Vector3 flat = new Vector3(_motor.Velocity.x, 0f, _motor.Velocity.z);
@@ -98,7 +97,7 @@ namespace UrbanJump
                 End(EndReason.TooSlow);
                 _requireRelease = true; // keep crouch-walking instead of re-triggering
             }
-            else if (!_motor.Input.CrouchHeld && _motor.CanStandUp())
+            else if (!_motor.Input.CrouchHeld && Time.time - _startTime >= S.slideMinDuration && _motor.CanStandUp())
             {
                 End(EndReason.Released);
             }

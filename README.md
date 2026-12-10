@@ -55,7 +55,8 @@ geometry without touching your lights or settings.
 Movement in detail:
 
 - **Sprint** has no button. Keep running and you ramp from 9 to 11 m/s over 1.5 s.
-- **Slide**: press crouch while moving faster than 6 m/s. Slopes speed you up. Jump out of a
+- **Slide**: press crouch while moving faster than 6 m/s. A tap is enough: a slide lasts at least
+  0.6 s, and pressing crouch just before landing starts one on touchdown. Slopes speed you up. Jump out of a
   slide to keep its momentum (slide-jump).
 - **Wall-run**: jump at a wall at a shallow angle (the wall at least 60° off your view) while
   holding forward. Jump to leave it. Chaining wall to wall works; the same wall can't be re-run
@@ -126,6 +127,7 @@ asset. Press F1 to watch speed, state and the speed graph while you tune.
 | `slideFriction` | 4.5 m/s². A flat slide from 11 m/s lasts about 1.5 s | 3–6 |
 | `slideSlopeAcceleration` | 1.1 × the slope's share of gravity. Downhill slides accelerate | 0.8–1.5 |
 | `slideSteering` | 0.12. Slides steer, but barely | 0.05–0.25 |
+| `slideMinDuration` | 0.6 s. Releasing crouch can't end a slide sooner, so taps work | 0.4–1.0 |
 
 ### Wall-run
 
@@ -148,6 +150,7 @@ asset. Press F1 to watch speed, state and the speed graph while you tune.
 | `mantleDuration` | 0.34 s | Rises first, then moves forward. Below 0.28 s it starts to feel like a teleport. |
 | `mantleSpeedKeep` / `mantleMinExitSpeed` | 0.55 / 3.5 | Speed you keep after a mantle, so a chain of mantles still flows. |
 | `vaultMaxHeight` / `vaultDuration` | 1.15 m / 0.24 s | Vaults keep almost all your speed. |
+| `ledgeAssistHeight` | 0.6 m | In the air, an edge this low above your feet is stepped onto with full speed instead of stopping you (it used to feel like an invisible wall). 0 turns it off. |
 | `hardLandingSpeed` | 12 m/s | Roughly a fall from 3.7 m. Raise it to 14 to punish only big drops. |
 | `hardLandingSpeedKeep` / `hardLandingPenaltyTime` | 0.55 / 0.35 s | The cost of skipping the roll. |
 
@@ -180,7 +183,7 @@ an optimised run is 30–40 s.
 
 | # | Zone | Contents |
 |---|---|---|
-| 1 | Storm-lit rooftop plaza | Vault wall, slide beam (1.15 m clearance), gap to a step block |
+| 1 | Storm-lit rooftop plaza | Vault wall, slide beam (1.3 m clearance), gap to a step block |
 | 2 | Ledge corridor | Narrow ledge along a 62 m wall with concrete "beaks" overhead. The ledge ends in a forced right-side wall-run toward the lit arched gate |
 | 3 | Gateway courtyard | Balcony, then the sodium-lit arched grille gate, a drop, and three mantle tiers with window grids |
 | 4 | Transition tunnel | A sloped middle section that rewards sliding. The storm volume and daylight blend into night; the rain stops at the entrance (`ZoneBlender`) |

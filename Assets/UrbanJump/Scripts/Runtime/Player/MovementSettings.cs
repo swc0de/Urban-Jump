@@ -93,6 +93,11 @@ namespace UrbanJump
         [Range(0f, 1f)] public float slideSteering = 0.12f;
         [Tooltip("Horizontal speed multiplier applied to a jump out of a slide. 1 = keep all momentum.")]
         public float slideJumpMomentum = 1.0f;
+        [Tooltip("A slide lasts at least this long even if crouch is released, so a quick tap gives a full slide (s). " +
+                 "Releasing crouch after this ends the slide; a slide never ends under a low ceiling.")]
+        public float slideMinDuration = 0.6f;
+        [Tooltip("A crouch press this long before landing (s) still starts a slide on touchdown.")]
+        public float slideInputBuffer = 0.15f;
 
         // ------------------------------------------------------------------ Wall-run
         [Header("Wall-run")]
@@ -161,6 +166,9 @@ namespace UrbanJump
         public float vaultDuration = 0.24f;
         [Tooltip("Forward reach for ledge detection from the capsule surface (m).")]
         public float ledgeReach = 0.55f;
+        [Tooltip("In the air, a ledge up to this far above your feet (too low to mantle) is stepped onto " +
+                 "with full momentum instead of stopping you dead. Catches jumps that clip a platform's edge (m).")]
+        public float ledgeAssistHeight = 0.6f;
 
         // ------------------------------------------------------------------ Landing
         [Header("Landing")]

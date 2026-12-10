@@ -50,7 +50,8 @@ namespace UrbanJump
 
             // Teaches: vault (waist-high wall), slide (beam spanning the deck), gap jump + step up at the end.
             BoxMM("VaultWall", new Vector3(-6f, 30f, 2f), new Vector3(6f, 31f, 2.4f), Surf.Floor, null, false);
-            BoxMM("SlideBeam", new Vector3(-13.2f, 31.15f, 11.4f), new Vector3(13.2f, 32.05f, 12.6f), Surf.Solid, concreteDark, false);
+            // 1.3 m clearance: a crouched/sliding capsule (1.0 m) passes easily, standing (1.8 m) can't.
+            BoxMM("SlideBeam", new Vector3(-13.2f, 31.3f, 11.4f), new Vector3(13.2f, 32.05f, 12.6f), Surf.Solid, concreteDark, false);
             BoxMM("SlideBeamPierL", new Vector3(-14f, 30f, 11.4f), new Vector3(-13.2f, 32.05f, 12.6f), Surf.Solid, null, false);
             BoxMM("SlideBeamPierR", new Vector3(13.2f, 30f, 11.4f), new Vector3(14f, 32.05f, 12.6f), Surf.Solid, null, false);
 

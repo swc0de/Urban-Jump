@@ -451,11 +451,46 @@ namespace UrbanJump
         void MoveCapsule(float dt)
         {
             bool snap = IsGrounded && Time.time - LastJumpTime > 0.12f;
+            Vector3 preVelocity = Velocity;
 
             CollisionFlags flags = Controller.Move(Velocity * dt);
             if ((flags & CollisionFlags.Above) != 0 && Velocity.y > 0f) Velocity.y = 0f;
 
+            if ((flags & CollisionFlags.Sides) != 0 && State == MoveState.Airborne && !IsGrounded)
+                TryLedgeAssist(preVelocity);
+
             if (snap) SnapToGround();
+        }
+
+        /// <summary>
+        /// Airborne and blocked by something whose top is just above the feet (too low for a
+        /// mantle): step up onto it and keep the momentum. Without this, a jump that clips the
+        /// near edge of the next platform stops dead in mid-air - an "invisible wall", because the
+        /// feet are out of view.
+        /// </summary>
+        void TryLedgeAssist(Vector3 preVelocity)
+        {
+            Vector3 flat = new Vector3(preVelocity.x, 0f, preVelocity.z);
+            if (flat.sqrMagnitude < 4f || preVelocity.y > 6f) return;
+            Vector3 dir = flat.normalized;
+
+            Vector3 feet = transform.position;
+            float h = settings.ledgeAssistHeight;
+            const float probeR = 0.15f;
+            Vector3 origin = feet + dir * (settings.radius + 0.3f) + Vector3.up * (h + probeR + 0.05f);
+            if (!Physics.SphereCast(origin, probeR, Vector3.down, out RaycastHit top, h + 0.4f, GameLayers.SolidMask, QueryTriggerInteraction.Ignore))
+                return;
+            if (top.normal.y < 0.7f) return;                       // not something you can stand on
+
+            float rise = top.point.y - feet.y;
+            if (rise <= 0.02f || rise > h) return;
+
+            Vector3 target = feet + Vector3.up * (rise + 0.03f);
+            if (!CapsuleFits(target + dir * 0.1f, Controller.height)) return;
+
+            Controller.Move(Vector3.up * (rise + 0.03f));
+            Controller.Move(dir * 0.1f);
+            Velocity = new Vector3(flat.x, Mathf.Max(0f, preVelocity.y), flat.z);
         }
 
         void SnapToGround()
