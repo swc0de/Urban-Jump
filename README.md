@@ -234,10 +234,15 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
     shadowless), HDRP volumetric clouds on the *Stormy* preset, a weak high key light with dimmed
     shadows (12 000 lux), rain haze in the fog, rain particles that follow the player, and lightning
     flashes every 7–18 s (`ZoneBlender`). Exposure is pinned at EV 11.5.
-  - **Night**: a 6-lux moon, a sodium-lit gate, a cold floodlight and a local fog sea.
+  - **Tunnel**: eight ceiling lights (warm to cold) and its own dark-adapted exposure (EV 3) that
+    the camera adjusts to within about a second of entering.
+  - **Night**: a dark gradient sky with faint horizon glow, a 10-lux moon behind the player,
+    exposure pinned at EV 1, a cold floodlight and a local fog sea.
+  - **Lamps and city windows** use HDRP's emissive *exposure weight 0*, so they glow at the same
+    on-screen brightness in every zone instead of vanishing by day or blowing out at night.
 - **Post-processing** (`VolumeProfileFactory.cs`):
   - ACES tonemapping;
-  - a teal/olive grade (lift/gamma) and -25 saturation (-35 at night);
+  - a very light teal/olive grade (lift/gamma) and -25 saturation (-35 at night);
   - bloom, vignette 0.38 (storm) / 0.45 (night), film grain and slight chromatic aberration;
   - motion blur, with camera-rotation clamping so fast flicks stay readable;
   - 0.12 barrel lens distortion;

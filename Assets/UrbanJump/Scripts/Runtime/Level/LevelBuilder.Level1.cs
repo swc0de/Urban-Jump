@@ -209,16 +209,18 @@ namespace UrbanJump
             Beak(new Vector3(-5f, 51f, 146f), Vector3.back, 3f, 1.2f);
             Beak(new Vector3(13f, 51f, 146f), Vector3.back, 3f, 1.2f);
 
-            // Sparse tunnel lights: warm near the dusk end, cold near the night end.
-            float[] zs = { 158f, 172f, 186f, 200f, 209f };
-            for (int i = 0; i < zs.Length; i++)
+            // Ceiling lights every 8 m: warm near the storm end, cold near the night end.
+            // Sized for the tunnel's EV 3 exposure (see VolumeProfileFactory.Tunnel).
+            for (int i = 0; i < 8; i++)
             {
-                float ceiling = zs[i] < 192f ? 36.4f : 32.4f;
-                float t = i / (float)(zs.Length - 1);
+                float z = 151f + i * 8f;
+                float ceiling = z < 192f ? 36.4f : 32.4f;
+                float t = i / 7f;
                 Color c = Color.Lerp(TunnelWarm, TunnelCold, t);
-                EmissiveBox(i < 2 ? "TunnelStripsWarm" : "TunnelStripsCold", new Vector3(4f, ceiling - 0.04f, zs[i]), new Vector3(0.18f, 0.06f, 1.4f),
-                    i < 2 ? sodiumLamp : floodLamp, Quaternion.identity);
-                AddLight("TunnelLight_" + i, LightType.Point, new Vector3(4f, ceiling - 0.4f, zs[i]), Quaternion.identity, c, 1400f, 12f);
+                bool warm = i < 4;
+                EmissiveBox(warm ? "TunnelStripsWarm" : "TunnelStripsCold", new Vector3(4f, ceiling - 0.04f, z), new Vector3(0.18f, 0.06f, 1.4f),
+                    warm ? sodiumLamp : floodLamp, Quaternion.identity);
+                AddLight("TunnelLight_" + i, LightType.Point, new Vector3(4f, ceiling - 0.4f, z), Quaternion.identity, c, 12000f, 18f);
             }
 
             Marker("TunnelStart", new Vector3(4f, 32.4f, 146f), 0f);

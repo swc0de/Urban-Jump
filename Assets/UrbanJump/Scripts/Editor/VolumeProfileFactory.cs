@@ -84,20 +84,18 @@ namespace UrbanJump.EditorTools
 
         public static VolumeProfile Night() => Build("Night", p =>
         {
+            // Same sky type as the storm, so the tunnel blends sky and ambient light smoothly
+            // (a different sky type would switch over in one frame and black out the ambient).
             var env = Add(p, "VisualEnvironment");
-            Param(env, "skyType", PbrSkyId());
+            Param(env, "skyType", SkyId("GradientSky", 3));
             Param(env, "skyAmbientMode", "Dynamic");
 
-            var sky = Add(p, "PhysicallyBasedSky");
-            Param(sky, "horizonTint", new Color(0.25f, 0.33f, 0.34f));
-            Param(sky, "zenithTint", new Color(0.05f, 0.07f, 0.08f));
-            Param(sky, "groundTint", new Color(0.1f, 0.12f, 0.12f));
-            Param(sky, "colorSaturation", 0.4f);
-            Param(sky, "horizonZenithShift", 0f);
-            Param(sky, "aerosolDensity", 0.02f);
-            Param(sky, "aerosolTint", new Color(0.7f, 0.8f, 0.82f));
-            Param(sky, "aerosolAnisotropy", 0.6f);
-            Param(sky, "exposure", -3f);                                   // near-black sky
+            var sky = Add(p, "GradientSky");
+            Param(sky, "top", new Color(0.03f, 0.04f, 0.05f));
+            Param(sky, "middle", new Color(0.12f, 0.14f, 0.15f));     // faint city glow at the horizon
+            Param(sky, "bottom", new Color(0.05f, 0.06f, 0.06f));
+            Param(sky, "gradientDiffusion", 1f);
+            Param(sky, "exposure", 2.5f);                             // dim, but enough fill that shadows aren't pure black
 
             var fog = Add(p, "Fog");
             Param(fog, "enabled", true);
@@ -114,9 +112,9 @@ namespace UrbanJump.EditorTools
 
             var exp = Add(p, "Exposure");
             Param(exp, "mode", "AutomaticHistogram");
-            Param(exp, "limitMin", -0.5f);
-            Param(exp, "limitMax", 4.5f);
-            Param(exp, "compensation", -0.8f);
+            Param(exp, "limitMin", 1f);         // pinned (min = max): no pumping when lamps enter the view
+            Param(exp, "limitMax", 1f);
+            Param(exp, "compensation", 0f);
 
             Grade(p, night: true);
 
@@ -128,11 +126,21 @@ namespace UrbanJump.EditorTools
 
         public static VolumeProfile Tunnel() => Build("Tunnel", p =>
         {
+            // Without baked probes the sky's ambient light reaches inside the tunnel unblocked; cut it
+            // to a trace (it still gives a soft glow near the entrance) and let the ceiling lights do the work.
             var ind = Add(p, "IndirectLightingController");
-            Param(ind, "indirectDiffuseLightingMultiplier", 0.18f);
-            Param(ind, "reflectionLightingMultiplier", 0.25f);
+            Param(ind, "indirectDiffuseLightingMultiplier", 0.012f);
+            Param(ind, "reflectionLightingMultiplier", 0.03f);
             var fog = Add(p, "Fog");
             Param(fog, "meanFreePath", 45f);
+            // Dark-adapted exposure inside, reached quickly so the entrance isn't a black wall.
+            var exp = Add(p, "Exposure");
+            Param(exp, "mode", "AutomaticHistogram");
+            Param(exp, "limitMin", 3f);
+            Param(exp, "limitMax", 3f);
+            Param(exp, "compensation", 0f);
+            Param(exp, "adaptationSpeedDarkToLight", 4f);
+            Param(exp, "adaptationSpeedLightToDark", 4f);
         });
 
         /// <summary>
@@ -202,13 +210,15 @@ namespace UrbanJump.EditorTools
             var ca = Add(p, "ColorAdjustments");
             Param(ca, "saturation", night ? -35f : -25f);
             Param(ca, "contrast", night ? 18f : 14f);
-            Param(ca, "colorFilter", night ? new Color(0.93f, 1f, 0.95f) : new Color(0.97f, 1f, 0.9f));
+            Param(ca, "colorFilter", night ? new Color(0.97f, 1f, 1.02f) : new Color(1f, 1f, 0.98f));
 
             // Lift: shadows toward teal-green and slightly crushed. Gamma: midtones toward olive.
             var lgg = Add(p, "LiftGammaGain");
-            Param(lgg, "lift", night ? new Vector4(0.9f, 1.03f, 1.02f, -0.045f) : new Vector4(0.93f, 1.02f, 1.0f, -0.035f));
-            Param(lgg, "gamma", night ? new Vector4(1.0f, 1.03f, 0.95f, -0.02f) : new Vector4(1.03f, 1.03f, 0.9f, 0f));
-            Param(lgg, "gain", new Vector4(1.0f, 0.99f, 0.95f, 0f));
+            // Kept subtle: these colours are applied as offsets from their luminance, so a few percent
+            // already reads as a strong cast (the first version turned everything green).
+            Param(lgg, "lift", night ? new Vector4(0.98f, 1.0f, 1.02f, -0.03f) : new Vector4(0.99f, 1.0f, 1.01f, -0.03f));
+            Param(lgg, "gamma", night ? new Vector4(1.0f, 1.0f, 1.01f, -0.01f) : new Vector4(1.01f, 1.0f, 0.985f, 0f));
+            Param(lgg, "gain", new Vector4(1f, 1f, 1f, 0f));
 
             var bloom = Add(p, "Bloom");
             Param(bloom, "intensity", night ? 0.45f : 0.18f);
@@ -313,7 +323,6 @@ namespace UrbanJump.EditorTools
         }
 
         /// <summary>The VisualEnvironment sky id for the physically based sky (read from HDRP, fallback 4).</summary>
-        static int PbrSkyId() => SkyId("PhysicallyBasedSky", 4);
 
         /// <summary>The VisualEnvironment sky id of a sky type (read from its SkyUniqueID attribute).</summary>
         static int SkyId(string skyTypeName, int fallback)

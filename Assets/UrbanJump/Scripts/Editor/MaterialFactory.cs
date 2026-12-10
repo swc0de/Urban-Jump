@@ -64,14 +64,18 @@ namespace UrbanJump.EditorTools
             s.windowGlass = Lit("Window_Glass", new Color(0.02f, 0.024f, 0.028f), 0f, 0.92f);
             Finish(s.windowGlass);
 
-            s.sodiumLamp = Emissive("Lamp_Sodium", new Color(1f, 0.55f, 0.2f), 9000f);
-            s.floodLamp = Emissive("Lamp_Flood", new Color(0.8f, 0.92f, 1f), 14000f);
+            // Lamp values are screen brightness, not nits (exposure weight 0): exposure ranges from
+            // EV 11.5 (storm) to EV 1 (night), and physical nits would be invisible in one and a
+            // giant bloom in the other. Above the bloom threshold, so they glow everywhere.
+            s.sodiumLamp = Emissive("Lamp_Sodium", new Color(1f, 0.55f, 0.2f), 5f);
+            s.floodLamp = Emissive("Lamp_Flood", new Color(0.8f, 0.92f, 1f), 7f);
 
             s.cityTower = Lit("City_Tower", new Color(0.32f, 0.33f, 0.33f), 0f, 0.2f);
             s.cityTower.SetTexture("_BaseColorMap", t.board.albedo);
             s.cityTower.SetTexture("_EmissiveColorMap", t.cityWindows);
             s.cityTower.SetFloat("_UseEmissiveIntensity", 0f);
-            s.cityTower.SetColor("_EmissiveColor", Color.white * 450f);
+            s.cityTower.SetColor("_EmissiveColor", Color.white * 0.9f);       // screen brightness (see lamps)
+            s.cityTower.SetFloat("_EmissiveExposureWeight", 0f);
             Triplanar(s.cityTower, 24f); // one window tile = 16 x 8 windows over 24 m
             Finish(s.cityTower);
 
@@ -89,7 +93,8 @@ namespace UrbanJump.EditorTools
             s.ghost.SetFloat("_SurfaceType", 1f);
             s.ghost.SetFloat("_BlendMode", 0f);
             s.ghost.SetFloat("_UseEmissiveIntensity", 0f);
-            s.ghost.SetColor("_EmissiveColor", new Color(0.3f, 0.8f, 1f) * 60f);
+            s.ghost.SetColor("_EmissiveColor", new Color(0.3f, 0.8f, 1f) * 0.5f);
+            s.ghost.SetFloat("_EmissiveExposureWeight", 0f);
             Finish(s.ghost);
 
             // ---- Rain streaks (transparent, lit by the sky so they sit in the scene's exposure)
@@ -155,11 +160,12 @@ namespace UrbanJump.EditorTools
             return m;
         }
 
-        static Material Emissive(string name, Color color, float nits)
+        static Material Emissive(string name, Color color, float screenBrightness)
         {
             var m = Lit(name, color * 0.8f, 0f, 0.6f);
             m.SetFloat("_UseEmissiveIntensity", 0f);
-            m.SetColor("_EmissiveColor", color * nits);
+            m.SetColor("_EmissiveColor", color * screenBrightness);
+            m.SetFloat("_EmissiveExposureWeight", 0f);
             Finish(m);
             return m;
         }
