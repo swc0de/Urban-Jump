@@ -4,7 +4,7 @@ namespace UrbanJump
 {
     /// <summary>
     /// Scene-level settings: physics tick rate, frame pacing, the F2 quality toggle and the F3
-    /// test-lighting toggle (clear blue sky for testing movement; on by default for now).
+    /// test-lighting toggle (clear blue sky for testing movement; off by default).
     ///
     /// The quality toggle switches a high-priority "Low Quality" volume that turns off volumetric
     /// fog and lowers SSAO, and disables the local volumetric fog objects. Volumetrics and AO are
@@ -27,7 +27,7 @@ namespace UrbanJump
         [Tooltip("Owns the F3 test-lighting mode.")]
         public ZoneBlender zoneBlender;
         [Tooltip("Start with the clear blue test lighting the first time (afterwards the last F3 choice is remembered).")]
-        public bool startWithTestLighting = true;
+        public bool startWithTestLighting = false;
         public bool HighQuality { get; private set; }
         public bool TestLighting => zoneBlender != null && zoneBlender.brightMode;
 

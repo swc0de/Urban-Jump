@@ -317,8 +317,7 @@ textures, materials, lighting and the level itself. You start that with one menu
    - The **Console** shows a white message starting with:
      `[UrbanJump] Done. Level 1 is open: press Play.`
 
-✅ **You should now see** buildings and a blue sky in the **Scene** view (that's the bright
-*test lighting*: press **F3** while playing to see the real stormy look), and a long list
+✅ **You should now see** buildings under a grey, stormy sky in the **Scene** view, and a long list
 of objects in the **Hierarchy**.
 
 This step created new folders under `Assets/UrbanJump/` in the **Project** tab:
@@ -354,7 +353,7 @@ This step created new folders under `Assets/UrbanJump/` in the **Project** tab:
 5. **Click once inside the Game view.** This "captures" the mouse so you can look around.
    Unity also needs the window to be focused to read your keys.
 
-✅ **You should now see** a first-person view standing on a rooftop under a blue sky, with arms at the
+✅ **You should now see** a first-person view standing on a rainy rooftop under a stormy sky, with arms at the
 bottom of the screen and a timer at the top right showing `00:00.000`.
 
 The **timer starts the moment you press a movement key**. Just looking around doesn't start it.
@@ -520,17 +519,11 @@ switched on.
 
 ### The screen is completely black, or blindingly white
 
-The real storm and night lighting is still being tuned. For now the game starts in **test
-lighting** (a plain blue sky with bright sunshine) so you can see what you're doing.
+Press **F3** while playing to switch on **test lighting**: a plain blue sky with bright
+sunshine, so you can always see what you're doing. Press it again for the real look (a stormy,
+rainy day that turns to night after the tunnel). Your choice is remembered.
 
-- Press **F3** while playing to switch between the test lighting and the real look (a stormy,
-  rainy day that turns to night after the tunnel).
-  Your choice is remembered.
-- If you built the level before the test lighting was added and don't see a blue sky, download
-  the latest version of the project (Step 1), replace the old `Assets` folder, and run **Urban
-  Jump > Build Everything** again.
-
-If the **real** look (F3 off) is too dark or too bright:
+If the **real** look is too dark or too bright:
 
 1. Stop playing.
 2. In the **Hierarchy**, click the small arrow next to **Volumes** to open it, then click

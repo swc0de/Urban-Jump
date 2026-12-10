@@ -31,6 +31,7 @@ namespace UrbanJump
 
         public event Action Restarted;
         public event Action Respawned;
+        public event Action<int> CheckpointReached;
 
         readonly List<Checkpoint> _checkpoints = new List<Checkpoint>();
         readonly List<ZoneBox> _killZones = new List<ZoneBox>();
@@ -66,7 +67,11 @@ namespace UrbanJump
             Vector3 p = player.transform.position + Vector3.up * 0.9f;
 
             foreach (var cp in _checkpoints)
-                if (cp.order > CurrentCheckpoint && cp.Contains(p)) CurrentCheckpoint = cp.order;
+                if (cp.order > CurrentCheckpoint && cp.Contains(p))
+                {
+                    CurrentCheckpoint = cp.order;
+                    CheckpointReached?.Invoke(cp.order);
+                }
 
             if (timer != null)
                 foreach (var f in _finishZones)

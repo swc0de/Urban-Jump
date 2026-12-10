@@ -224,6 +224,13 @@ namespace UrbanJump.EditorTools
             blender.rain = CreateRain();
             boot.zoneBlender = blender;
 
+            var audio = game.AddComponent<GameAudio>();
+            audio.motor = rig.motor;
+            audio.cameraFeel = rig.feel;
+            audio.zoneBlender = blender;
+            audio.timer = timer;
+            audio.checkpoints = cps;
+
             WireSceneReferences(lb);
 
             EditorSceneManager.SaveScene(scene, path);

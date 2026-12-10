@@ -48,7 +48,7 @@ geometry without touching your lights or settings.
 | Instant restart | R | View/Select |
 | Debug overlay | F1 | |
 | Quality toggle (volumetrics, AO, contact shadows) | F2 | |
-| Test lighting: clear blue sky on/off (**on by default for now**) | F3 | |
+| Test lighting: clear blue sky on/off (off by default; the choice is remembered) | F3 | |
 | Toggle ghost | G | |
 | Release / recapture the cursor | Esc / click | |
 
@@ -80,6 +80,7 @@ Assets/UrbanJump/Scripts/
     Game/     SpeedrunTimer, CheckpointSystem, Checkpoint, ZoneBox, GhostReplay,
               DebugOverlay, GameBootstrap
     Level/    LevelBuilder (+ .TestCourse, .Level1), ZoneBlender, RotatingFan
+    Audio/    ProceduralAudio (synthesised clips), GameAudio
     Util/     Spring, MeshBuilder, GameLayers, HdrpBridge
   Editor/     UrbanJumpSetup (menu), ProceduralTextures, MaterialFactory, VolumeProfileFactory
 ```
@@ -255,7 +256,24 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
 
 ---
 
-## 7. Speedrun systems
+## 7. Audio
+
+There are no audio files: every sound is synthesised from noise and sine waves when the level
+starts (`Runtime/Audio/ProceduralAudio.cs`), and `GameAudio` plays them from game events:
+
+- **Footsteps** on wet concrete, timed to the bottom of the head-bob so sound and camera agree;
+  quicker, lighter steps during wall-runs.
+- **Jump** whoosh, **landing** thud that grows with impact speed (deeper on a hard landing, a
+  scrape on a roll), hands slapping onto ledges, wall kicks.
+- **Slide** scrape whose volume and pitch follow the slide speed.
+- **Wind** that rises in volume and pitch with your speed: the main sense-of-speed cue.
+- **Rain** while it rains, **thunder** 0.3–3 s after each lightning flash.
+- The giant **fan's hum** as a 3D sound at the fan; chimes for checkpoints, the finish and a new PB.
+
+Volumes are on the `GameAudio` component (on the `Game` object): master, footsteps, wind, rain,
+thunder and fan.
+
+## 8. Speedrun systems
 
 - **Timer**: millisecond precision, top right. It starts on the **first gameplay input** and
   stops in the finish zone. Your **personal best** is saved in `PlayerPrefs`
@@ -268,7 +286,7 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
 
 ---
 
-## 8. Performance
+## 9. Performance
 
 - Target: 60+ fps at 1080p on a mid-range GPU.
 - **F2** switches between High and Low quality:
@@ -284,7 +302,7 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
 
 ---
 
-## 9. Known unknowns (check these first)
+## 10. Known unknowns (check these first)
 
 Because this was written without running the editor, look at these first:
 
@@ -302,7 +320,7 @@ Because this was written without running the editor, look at these first:
 
 ---
 
-## 10. Build order followed
+## 11. Build order followed
 
 1. Grey-box test course and the movement controller (`PlayerMotor` and its modules, `CameraFeel`)
 2. Procedural first-person arms (`FPArms`): run sway, wall plant, two-hand mantle plant, slide hand drag

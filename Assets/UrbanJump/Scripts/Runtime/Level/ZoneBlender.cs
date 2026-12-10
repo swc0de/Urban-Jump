@@ -57,7 +57,7 @@ namespace UrbanJump
 
         [Header("Test lighting (F3)")]
         [Tooltip("Clear blue-sky daylight for testing movement. Toggle in play with F3.")]
-        public bool brightMode = true;
+        public bool brightMode = false;
         public Volume brightVolume;
         public Vector3 brightEuler = new Vector3(50f, 30f, 0f);
         public Color brightColor = new Color(1f, 0.97f, 0.92f);
@@ -68,6 +68,9 @@ namespace UrbanJump
         [Range(-1f, 1f)] public float previewT = -1f;
 
         public float Progress { get; private set; }
+        public bool IsRaining => rain != null && rain.isPlaying;
+        /// <summary>Raised when a lightning flash starts, with its strength (0..1). GameAudio plays the thunder.</summary>
+        public event System.Action<float> LightningStruck;
 
         float _nextFlashTime = -1f, _flashStart = -10f, _flashAmp = 1f;
         Vector3 _lastPlayerPos;
@@ -119,6 +122,7 @@ namespace UrbanJump
             {
                 _flashStart = now;
                 _flashAmp = Random.Range(0.55f, 1f);
+                LightningStruck?.Invoke(_flashAmp * stormWeight);
                 _nextFlashTime = now + Random.Range(lightningInterval.x, Mathf.Max(lightningInterval.x, lightningInterval.y));
             }
 

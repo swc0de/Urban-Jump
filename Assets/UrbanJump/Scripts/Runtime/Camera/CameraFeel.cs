@@ -42,6 +42,9 @@ namespace UrbanJump
 
         SpringFloat _roll, _fov, _eye, _dip, _pitchKick, _bobWeight;
         float _bobPhase;
+
+        /// <summary>Raised on each footfall (the bottom of the head-bob), for footstep sounds.</summary>
+        public event System.Action Footstep;
         float _trauma;
         Vector3 _lastFeet;
         float _rollImpulseT = 1f;
@@ -143,7 +146,14 @@ namespace UrbanJump
             Vector3 moved = feet - _lastFeet;
             moved.y = 0f;
             _lastFeet = feet;
-            if (bobbing) _bobPhase += moved.magnitude / Mathf.Max(0.2f, S.strideLength) * Mathf.PI;
+            if (bobbing)
+            {
+                // A footfall is the bottom of each bob (|sin| = 1): phase crossing pi/2 + k*pi.
+                int before = Mathf.FloorToInt((_bobPhase - Mathf.PI * 0.5f) / Mathf.PI);
+                _bobPhase += moved.magnitude / Mathf.Max(0.2f, S.strideLength) * Mathf.PI;
+                int after = Mathf.FloorToInt((_bobPhase - Mathf.PI * 0.5f) / Mathf.PI);
+                if (after != before) Footstep?.Invoke();
+            }
             Vector3 bob = new Vector3(
                 Mathf.Cos(_bobPhase) * S.bobAmplitude * 0.6f,
                 -Mathf.Abs(Mathf.Sin(_bobPhase)) * S.bobAmplitude,
