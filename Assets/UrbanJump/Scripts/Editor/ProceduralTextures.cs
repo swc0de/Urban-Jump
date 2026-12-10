@@ -132,6 +132,23 @@ namespace UrbanJump.EditorTools
         }
 
         /// <summary>Streaks from the top edge. Top of the image is the top of the wall.</summary>
+        /// <summary>One soft rain streak for stretched-billboard particles (white, shape in alpha).</summary>
+        public static Texture2D RainStreak(int w = 32, int hgt = 256)
+        {
+            var c = new Color[w * hgt];
+            for (int y = 0; y < hgt; y++)
+            {
+                float v = (y + 0.5f) / hgt;
+                float along = Mathf.Pow(Mathf.Sin(v * Mathf.PI), 0.7f);           // tapered ends
+                for (int x = 0; x < w; x++)
+                {
+                    float u = ((x + 0.5f) / w - 0.5f) / 0.18f;
+                    c[y * w + x] = new Color(1f, 1f, 1f, Mathf.Exp(-u * u) * along);
+                }
+            }
+            return Save("Rain_Streak", w, hgt, c, TexKind.SRGBAlpha);
+        }
+
         public static Texture2D GrimeDecal(int w = 512, int hgt = 1024)
         {
             var c = new Color[w * hgt];

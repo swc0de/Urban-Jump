@@ -6,10 +6,10 @@ namespace UrbanJump
     /// <summary>
     /// Level 1 layout. The run heads +Z toward the low sun.
     ///
-    ///   z  -12 .. 28   1. Dusk rooftop plaza (start): vault wall, slide beam, gap to the step block
+    ///   z  -12 .. 28   1. Storm-lit rooftop plaza (start): vault wall, slide beam, gap to the step block
     ///   z   32 .. 83   2. Ledge corridor: narrow ledge along a 62 m wall, beaks overhead, forced wall-run
     ///   z   82 .. 146  3. Balcony, sodium-lit arched grille gate, drop to the courtyard, three mantle tiers
-    ///   z  146 .. 212  4. Transition tunnel (sloped middle section rewards sliding); dusk blends to night
+    ///   z  146 .. 212  4. Transition tunnel (sloped middle section rewards sliding); the storm blends to night
     ///   z  212 .. 322  5. Night void: tilted pillars over the fog sea, forced wall-run, the giant fan
     ///   z  328 .. 340  6. Finish monolith under a single cold floodlight
     ///

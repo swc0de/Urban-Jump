@@ -22,13 +22,13 @@ namespace UrbanJump.EditorTools
         {
             public Material[] concreteWall;
             public Material concreteFloor, concreteDark, metalRust, sodiumLamp, floodLamp, windowGlass, cityTower, fanMetal, cable;
-            public Material sleeve, skin, ghost, grimeDecal, dampDecal;
+            public Material sleeve, skin, ghost, rain, grimeDecal, dampDecal;
         }
 
         public class Textures
         {
             public ProceduralTextures.ConcreteSet board, floor, rust;
-            public Texture2D detail, grime, damp, cityWindows;
+            public Texture2D detail, grime, damp, cityWindows, rain;
         }
 
         public static Set CreateAll(Textures t)
@@ -91,6 +91,13 @@ namespace UrbanJump.EditorTools
             s.ghost.SetFloat("_UseEmissiveIntensity", 0f);
             s.ghost.SetColor("_EmissiveColor", new Color(0.3f, 0.8f, 1f) * 60f);
             Finish(s.ghost);
+
+            // ---- Rain streaks (transparent, lit by the sky so they sit in the scene's exposure)
+            s.rain = Lit("Rain", new Color(0.8f, 0.84f, 0.88f, 0.35f), 0f, 0.9f);
+            s.rain.SetTexture("_BaseColorMap", t.rain);
+            s.rain.SetFloat("_SurfaceType", 1f);
+            s.rain.SetFloat("_BlendMode", 0f);
+            Finish(s.rain);
 
             // ---- Weathering decals (albedo only; normals untouched so the concrete detail shows through)
             s.grimeDecal = Decal("Decal_Grime", t.grime);

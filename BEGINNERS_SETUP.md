@@ -65,7 +65,7 @@ You don't need to memorise these. Come back here if a word confuses you.
 | **Unity Editor** | The main Unity program (the workshop itself). The Hub opens it for you. |
 | **Project** | The folder that holds the whole game: code, settings and so on. Urban Jump is one project. |
 | **Scene** | One "map" or "level" inside the project. Urban Jump has two: `Level1` and `TestCourse`. |
-| **HDRP** | "High Definition Render Pipeline", Unity's high-quality graphics system. It makes the fog, lighting and sunsets look realistic. |
+| **HDRP** | "High Definition Render Pipeline", Unity's high-quality graphics system. It makes the fog, clouds and lighting look realistic. |
 | **Package** | An add-on that Unity downloads automatically, like an app update. |
 | **Input System** | The add-on that reads your keyboard, mouse and controller. |
 | **Play mode** | When you press the ▶ Play button, the game runs inside the editor. Press it again to stop. |
@@ -317,7 +317,8 @@ textures, materials, lighting and the level itself. You start that with one menu
    - The **Console** shows a white message starting with:
      `[UrbanJump] Done. Level 1 is open: press Play.`
 
-✅ **You should now see** buildings, a sunset sky and fog in the **Scene** view, and a long list
+✅ **You should now see** buildings and a blue sky in the **Scene** view (that's the bright
+*test lighting*: press **F3** while playing to see the real stormy look), and a long list
 of objects in the **Hierarchy**.
 
 This step created new folders under `Assets/UrbanJump/` in the **Project** tab:
@@ -353,7 +354,7 @@ This step created new folders under `Assets/UrbanJump/` in the **Project** tab:
 5. **Click once inside the Game view.** This "captures" the mouse so you can look around.
    Unity also needs the window to be focused to read your keys.
 
-✅ **You should now see** a first-person view standing on a rooftop at sunset, with arms at the
+✅ **You should now see** a first-person view standing on a rooftop under a blue sky, with arms at the
 bottom of the screen and a timer at the top right showing `00:00.000`.
 
 The **timer starts the moment you press a movement key**. Just looking around doesn't start it.
@@ -411,7 +412,7 @@ The **timer starts the moment you press a movement key**. Just looking around do
 
 ### Goal
 
-Get from the sunset rooftop, through the tunnel into the night, across the floating pillars to
+Get from the stormy rooftop, through the tunnel into the night, across the floating pillars to
 the **floodlit monolith** at the end. The timer stops when you reach it and saves your **personal
 best (PB)**.
 
@@ -519,10 +520,11 @@ switched on.
 
 ### The screen is completely black, or blindingly white
 
-The real dusk and night lighting is still being tuned. For now the game starts in **test
+The real storm and night lighting is still being tuned. For now the game starts in **test
 lighting** (a plain blue sky with bright sunshine) so you can see what you're doing.
 
-- Press **F3** while playing to switch between the test lighting and the real dusk/night look.
+- Press **F3** while playing to switch between the test lighting and the real look (a stormy,
+  rainy day that turns to night after the tunnel).
   Your choice is remembered.
 - If you built the level before the test lighting was added and don't see a blue sky, download
   the latest version of the project (Step 1), replace the old `Assets` folder, and run **Urban
@@ -532,9 +534,9 @@ If the **real** look (F3 off) is too dark or too bright:
 
 1. Stop playing.
 2. In the **Hierarchy**, click the small arrow next to **Volumes** to open it, then click
-   **Volume_Dusk** (or **Volume_Night** if the problem is in the night part of the level).
+   **Volume_Storm** (or **Volume_Night** if the problem is in the night part of the level).
 3. In the **Inspector**, find the **Exposure** section (click its title to expand it). **Compensation** starts at `0`
-   (dusk) or `-0.8` (night). **Raise it** by 1 or 2 (for example `0` → `1.5`) if it's too
+   (storm) or `-0.8` (night). **Raise it** by 1 or 2 (for example `0` → `1.5`) if it's too
    dark, or **lower it** (for example `0` → `-1`) if it's too bright. You can do this while
    playing and the change is kept.
 4. Tell whoever gave you the project, so the default can be fixed.

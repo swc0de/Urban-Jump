@@ -180,10 +180,10 @@ an optimised run is 30–40 s.
 
 | # | Zone | Contents |
 |---|---|---|
-| 1 | Dusk rooftop plaza | Vault wall, slide beam (1.15 m clearance), gap to a step block |
+| 1 | Storm-lit rooftop plaza | Vault wall, slide beam (1.15 m clearance), gap to a step block |
 | 2 | Ledge corridor | Narrow ledge along a 62 m wall with concrete "beaks" overhead. The ledge ends in a forced right-side wall-run toward the lit arched gate |
 | 3 | Gateway courtyard | Balcony, then the sodium-lit arched grille gate, a drop, and three mantle tiers with window grids |
-| 4 | Transition tunnel | A sloped middle section that rewards sliding. Dusk volume and sun blend into night (`ZoneBlender`) |
+| 4 | Transition tunnel | A sloped middle section that rewards sliding. The storm volume and daylight blend into night; the rain stops at the entrance (`ZoneBlender`) |
 | 5 | Night void | Tilted pillars over a fog sea, a forced wall-run on the giant wall, and the rotating fan whose airflow lifts you |
 | 6 | Finish | A monolith under a single cold floodlight |
 
@@ -230,17 +230,20 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
   `Assets/UrbanJump/Textures/` and assign them on the `Concrete_*` / `Metal_Rust` materials.
   Running **Generate Assets** again only overwrites the procedural textures it owns.
 - **Lighting**:
-  - **Dusk**: an 8° sun (80 000 lux before the atmosphere reddens and dims it) with physically based sky, volumetric fog and a warm haze.
+  - **Storm (day)**: an overcast grey gradient sky that supplies most of the light (soft, almost
+    shadowless), HDRP volumetric clouds on the *Stormy* preset, a weak high key light with dimmed
+    shadows (12 000 lux), rain haze in the fog, rain particles that follow the player, and lightning
+    flashes every 7–18 s (`ZoneBlender`). Exposure is pinned at EV 11.5.
   - **Night**: a 6-lux moon, a sodium-lit gate, a cold floodlight and a local fog sea.
 - **Post-processing** (`VolumeProfileFactory.cs`):
   - ACES tonemapping;
   - a teal/olive grade (lift/gamma) and -25 saturation (-35 at night);
-  - bloom, vignette 0.38 (dusk) / 0.45 (night), film grain and slight chromatic aberration;
+  - bloom, vignette 0.38 (storm) / 0.45 (night), film grain and slight chromatic aberration;
   - motion blur, with camera-rotation clamping so fast flicks stay readable;
   - 0.12 barrel lens distortion;
   - depth of field off.
 
-  The Dusk, Tunnel and Night profiles are blended by camera position through the tunnel.
+  The Storm, Tunnel and Night profiles are blended by camera position through the tunnel.
 
 ---
 
@@ -261,12 +264,12 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
 
 - Target: 60+ fps at 1080p on a mid-range GPU.
 - **F2** switches between High and Low quality:
-  - Low adds a volume override that disables volumetric fog, SSAO and contact shadows.
+  - Low adds a volume override that disables volumetric fog, volumetric clouds, SSAO and contact shadows.
   - It also turns off the local fog volumes.
   - The setting is saved.
 - Other knobs:
   - the HDRP asset's decal draw distance and atlas size;
-  - the volumetric fog quality and distance on the `Fog` override in the Dusk and Night profiles;
+  - the volumetric fog quality and distance on the `Fog` override in the Storm and Night profiles;
   - shadow cascade distance on the sun.
 - For nicer indirect light, bake **Adaptive Probe Volumes** (Window > Rendering > Lighting). The
   scene works without them.
@@ -278,7 +281,7 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
 Because this was written without running the editor, look at these first:
 
 - **Exposure and light intensities** are physically based but untested. If the scene is too
-  dark or too bright, adjust the `Exposure` override in the Dusk and Night profiles, or the
+  dark or too bright, adjust the `Exposure` override in the Storm and Night profiles, or the
   intensities in `ZoneBlender`.
 - **Decal orientation**: if grime streaks run upward, enable `flipDecalV` on the
   `LevelBuilder` component and run **Rebuild Level Geometry**.

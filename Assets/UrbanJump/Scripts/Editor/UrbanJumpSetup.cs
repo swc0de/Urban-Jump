@@ -64,12 +64,13 @@ namespace UrbanJump.EditorTools
                 tex.damp = ProceduralTextures.DampDecal();
                 tex.rust = ProceduralTextures.RustMetal();
                 tex.cityWindows = ProceduralTextures.CityWindows();
+                tex.rain = ProceduralTextures.RainStreak();
                 EditorUtility.DisplayProgressBar("Urban Jump", "Fog noise", 0.7f);
                 ProceduralTextures.FogNoise3D();
                 EditorUtility.DisplayProgressBar("Urban Jump", "Materials", 0.8f);
                 MaterialFactory.CreateAll(tex);
                 EditorUtility.DisplayProgressBar("Urban Jump", "Volume profiles", 0.9f);
-                VolumeProfileFactory.Dusk();
+                VolumeProfileFactory.Storm();
                 VolumeProfileFactory.Night();
                 VolumeProfileFactory.Tunnel();
                 VolumeProfileFactory.LowQuality();
@@ -110,31 +111,31 @@ namespace UrbanJump.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             bool level1 = layout == LevelBuilder.Layout.Level1;
 
-            // ---- Key light (sun at dusk, moon at night; ZoneBlender drives the change in Level 1)
-            // Same values as ZoneBlender's dusk defaults: 8 deg above the horizon, ahead and a little left
-            // of the run (+Z), so the corridor's right-hand wall catches warm light instead of being a
-            // black silhouette. Intensity is a real sun's: the physically based sky derives both its own
-            // brightness (all of the ambient light) and the sun's orange sunset colour from it.
-            Light sun = HdrpBridge.CreateLight(null, "Sun", LightType.Directional, Vector3.zero, Quaternion.Euler(8f, 160f, 0f),
-                new Color(1f, 0.86f, 0.76f), 80000f, 0f, 0f, true);
+            // ---- Key light (sun behind the storm clouds by day, moon at night; ZoneBlender drives it)
+            // Same values as ZoneBlender's day defaults: high, cool and weak next to the sky, with dimmed
+            // shadows, so the light reads as diffuse overcast rather than sunshine.
+            Light sun = HdrpBridge.CreateLight(null, "Sun", LightType.Directional, Vector3.zero, Quaternion.Euler(52f, 160f, 0f),
+                new Color(0.86f, 0.9f, 0.95f), 12000f, 0f, 0f, true);
             var sunData = HdrpBridge.AddComponent(sun.gameObject, "HDAdditionalLightData");
             HdrpBridge.Set(sunData, "angularDiameter", 1.6f);   // larger, softer sun disc
             HdrpBridge.Set(sunData, "flareSize", 2.5f);         // PBR sky halo around the disc
             HdrpBridge.Set(sunData, "flareFalloff", 5f);
             HdrpBridge.Set(sunData, "flareTint", new Color(1f, 0.78f, 0.7f));
             HdrpBridge.Set(sunData, "surfaceTint", new Color(1f, 0.85f, 0.75f));
-            HdrpBridge.Set(sunData, "volumetricDimmer", 0.3f);  // the sun is 80k lux: keep its in-scattering from flooding the fog
+            HdrpBridge.Set(sunData, "volumetricDimmer", 0.5f);
+            HdrpBridge.Set(sunData, "shadowDimmer", 0.55f);     // overcast: faint, soft shadows
             RenderSettings.sun = sun;
 
             // ---- Volumes
-            var dusk = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfileFactory.Folder + "/Dusk.asset");
+            var storm = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfileFactory.Folder + "/Storm.asset");
+            if (storm == null) storm = VolumeProfileFactory.Storm();
             var night = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfileFactory.Folder + "/Night.asset");
             var tunnel = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfileFactory.Folder + "/Tunnel.asset");
             var low = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfileFactory.Folder + "/LowQuality.asset");
             var bright = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfileFactory.Folder + "/TestBright.asset");
             if (bright == null) bright = VolumeProfileFactory.TestBright();
             var volumes = new GameObject("Volumes").transform;
-            GlobalVolume(volumes, "Volume_Dusk", dusk, 0f, 1f);
+            GlobalVolume(volumes, "Volume_Storm", storm, 0f, 1f);
             Volume nightVol = level1 ? GlobalVolume(volumes, "Volume_Night", night, 1f, 0f) : null;
             var lowVol = GlobalVolume(volumes, "Volume_LowQuality", low, 10f, 1f);
             lowVol.gameObject.SetActive(false);
@@ -168,14 +169,14 @@ namespace UrbanJump.EditorTools
                 }
             }
 
-            // ---- Local volumetric fog: the night fog sea and the dusk street haze.
+            // ---- Local volumetric fog: the night fog sea and the rain haze down in the streets.
             var fogObjects = new List<GameObject>();
             var noise = AssetDatabase.LoadAssetAtPath<Texture3D>(ProceduralTextures.Folder + "/Fog_Noise3D.asset");
             if (level1)
             {
                 fogObjects.Add(LocalFog("FogSea", new Vector3(0f, 2f, 402f), new Vector3(700f, 44f, 395f), new Color(0.75f, 0.85f, 0.88f), 5f, noise,
                     new Vector3(0.012f, 0.004f, 0.02f), new Vector3(22f, 2f, 14f), new Vector3(0.02f, 0.4f, 0.02f)));
-                fogObjects.Add(LocalFog("StreetHaze", new Vector3(0f, 9f, -45f), new Vector3(1000f, 22f, 500f), new Color(0.92f, 0.78f, 0.8f), 35f, noise,
+                fogObjects.Add(LocalFog("StreetHaze", new Vector3(0f, 9f, -45f), new Vector3(1000f, 22f, 500f), new Color(0.8f, 0.83f, 0.85f), 35f, noise,
                     new Vector3(0.006f, 0f, 0.01f), new Vector3(30f, 1.5f, 16f), new Vector3(0.02f, 0.5f, 0.02f)));
             }
 
@@ -212,7 +213,7 @@ namespace UrbanJump.EditorTools
             dbg.cameraFeel = rig.feel;
             dbg.bootstrap = boot;
 
-            // Drives the sun (and in Level 1 the dusk -> night blend) and the F3 test-lighting mode.
+            // Drives the key light, rain and lightning (and in Level 1 the storm -> night blend) and the F3 test lighting.
             var blender = game.AddComponent<ZoneBlender>();
             blender.player = rig.motor.transform;
             blender.tunnelStart = level1 ? FindDeep(lb.transform, "TunnelStart") : null;
@@ -220,6 +221,7 @@ namespace UrbanJump.EditorTools
             blender.nightVolume = nightVol;
             blender.keyLight = sun;
             blender.brightVolume = brightVol;
+            blender.rain = CreateRain();
             boot.zoneBlender = blender;
 
             WireSceneReferences(lb);
@@ -227,6 +229,52 @@ namespace UrbanJump.EditorTools
             EditorSceneManager.SaveScene(scene, path);
             AddToBuildSettings(path);
             Debug.Log($"[UrbanJump] Built {path}");
+        }
+
+        /// <summary>
+        /// Rain: thin stretched streaks emitted from a 44 x 44 m box that ZoneBlender keeps 14 m above
+        /// (and slightly ahead of) the player. World-space simulation so streaks don't swing with the camera.
+        /// </summary>
+        static ParticleSystem CreateRain()
+        {
+            var go = new GameObject("Rain");
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            var main = ps.main;
+            main.loop = true;
+            main.playOnAwake = false;                 // ZoneBlender starts it (not in the tunnel, not in test lighting)
+            main.duration = 5f;
+            main.startLifetime = 1.3f;
+            main.startSpeed = 0f;                     // motion comes from the world-space velocity module below
+            main.startSize = 0.014f;
+            main.startColor = Color.white;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 6000;
+
+            var emission = ps.emission;
+            emission.rateOverTime = 3500f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(44f, 1f, 44f);
+
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = new ParticleSystem.MinMaxCurve(1.5f, 3f);     // wind from the left
+            vel.y = new ParticleSystem.MinMaxCurve(-24f, -20f);
+            vel.z = new ParticleSystem.MinMaxCurve(-0.5f, 0.5f);
+
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.lengthScale = 1f;
+            r.velocityScale = 0.022f;                 // ~0.5 m streaks at 22 m/s
+            r.cameraVelocityScale = 0f;
+            r.sharedMaterial = MaterialFactory.Load("Rain");
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            return ps;
         }
 
         static Volume GlobalVolume(Transform parent, string name, VolumeProfile profile, float priority, float weight)
@@ -427,7 +475,7 @@ namespace UrbanJump.EditorTools
             }
 
             // Turn on the features this project relies on.
-            foreach (string feature in new[] { "supportVolumetrics", "supportDecals", "supportSSAO", "supportMotionVectors" })
+            foreach (string feature in new[] { "supportVolumetrics", "supportVolumetricClouds", "supportDecals", "supportSSAO", "supportMotionVectors" })
                 HdrpBridge.SetInStruct(current, "m_RenderPipelineSettings", feature, true);
             EditorUtility.SetDirty(current);
         }

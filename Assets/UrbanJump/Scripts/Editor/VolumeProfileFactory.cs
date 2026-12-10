@@ -11,10 +11,10 @@ namespace UrbanJump.EditorTools
     /// name (see HdrpBridge for why); any name HDRP doesn't recognise is reported once in the
     /// console and can be set by hand on the profile asset.
     ///
-    ///   Dusk      - PBR sky tinted mauve, low warm volumetric haze, olive / teal grade, ACES
+    ///   Storm     - overcast grey gradient sky, stormy volumetric clouds, rain haze, olive / teal grade, ACES
     ///   Night     - near-black sky, dense low fog, colder and heavier grade (blended in by ZoneBlender)
     ///   Tunnel    - local: indirect light cut down so the shaft is genuinely dark
-    ///   LowQuality - global override toggled with F2: no volumetric fog, no SSAO / contact shadows
+    ///   LowQuality - global override toggled with F2: no volumetric fog or clouds, no SSAO / contact shadows
     ///   TestBright - temporary high-priority override toggled with F3: plain blue gradient sky, no fog,
     ///                fixed daylight exposure and a neutral grade, so movement can be tested in clear light
     /// </summary>
@@ -23,41 +23,46 @@ namespace UrbanJump.EditorTools
         public const string Folder = "Assets/UrbanJump/Settings/Volumes";
         const string Ns = "UnityEngine.Rendering.HighDefinition.";
 
-        public static VolumeProfile Dusk() => Build("Dusk", p =>
+        public static VolumeProfile Storm() => Build("Storm", p =>
         {
+            // Overcast sky: a grey gradient dome. It is also the scene's main light source (soft,
+            // shadowless ambient), which is what makes overcast concrete look the way it does.
             var env = Add(p, "VisualEnvironment");
-            Param(env, "skyType", PbrSkyId());
+            Param(env, "skyType", SkyId("GradientSky", 3));
             Param(env, "skyAmbientMode", "Dynamic");
 
-            var sky = Add(p, "PhysicallyBasedSky");
-            Param(sky, "horizonTint", new Color(0.92f, 0.66f, 0.74f));   // dusty pink / mauve
-            Param(sky, "zenithTint", new Color(0.42f, 0.54f, 0.58f));    // dark teal-grey
-            Param(sky, "groundTint", new Color(0.24f, 0.22f, 0.22f));
-            Param(sky, "colorSaturation", 0.8f);
-            Param(sky, "horizonZenithShift", -0.25f);
-            Param(sky, "aerosolDensity", 0.045f);                          // hazy
-            Param(sky, "aerosolTint", new Color(0.92f, 0.78f, 0.8f));
-            Param(sky, "aerosolAnisotropy", 0.85f);                        // strong forward scattering = halo around the low sun
-            Param(sky, "exposure", 0.2f);
+            var sky = Add(p, "GradientSky");
+            Param(sky, "top", new Color(0.25f, 0.28f, 0.31f));       // heavy slate overhead
+            Param(sky, "middle", new Color(0.52f, 0.55f, 0.57f));    // paler band at the horizon
+            Param(sky, "bottom", new Color(0.21f, 0.22f, 0.23f));
+            Param(sky, "gradientDiffusion", 1f);
+            Param(sky, "exposure", 12f);                              // EV; balanced with the exposure below
+
+            // Dark, towering storm clouds. Lit by the key light, so lightning flashes light them up.
+            var clouds = Add(p, "VolumetricClouds");
+            Param(clouds, "enable", true);
+            Param(clouds, "cloudPreset", "Stormy");
 
             var fog = Add(p, "Fog");
             Param(fog, "enabled", true);
             Param(fog, "colorMode", "SkyColor");
-            Param(fog, "tint", new Color(1f, 0.88f, 0.9f));
-            Param(fog, "meanFreePath", 450f);                              // thinner: the haze was swallowing the sun-facing view
-            Param(fog, "baseHeight", 16f);                                 // densest down in the streets
-            Param(fog, "maximumHeight", 110f);
+            Param(fog, "tint", new Color(0.92f, 0.96f, 1f));
+            Param(fog, "meanFreePath", 260f);                          // rain haze: far towers fade to grey
+            Param(fog, "baseHeight", 20f);
+            Param(fog, "maximumHeight", 120f);
             Param(fog, "maxFogDistance", 4000f);
             Param(fog, "enableVolumetricFog", true);
-            Param(fog, "albedo", new Color(0.93f, 0.82f, 0.84f));
-            Param(fog, "anisotropy", 0.3f);                               // mild glow toward the sun (0.7 blew the whole view out)
-            Param(fog, "globalLightProbeDimmer", 0.8f);
-            Param(fog, "depthExtent", 180f);
+            Param(fog, "albedo", new Color(0.8f, 0.84f, 0.86f));
+            Param(fog, "anisotropy", 0.15f);                          // no visible sun: nearly even scattering
+            Param(fog, "globalLightProbeDimmer", 1f);
+            Param(fog, "depthExtent", 160f);
 
+            // Effectively fixed exposure (min = max) that still blends smoothly into the night's
+            // automatic range in the tunnel. Raise Compensation if it looks too dark.
             var exp = Add(p, "Exposure");
             Param(exp, "mode", "AutomaticHistogram");
-            Param(exp, "limitMin", 7f);
-            Param(exp, "limitMax", 14f);       // wide range: the histogram ignores the brightest pixels (sun disc)
+            Param(exp, "limitMin", 11.5f);
+            Param(exp, "limitMax", 11.5f);
             Param(exp, "compensation", 0f);
             Param(exp, "adaptationSpeedDarkToLight", 2.5f);
             Param(exp, "adaptationSpeedLightToDark", 1.2f);
@@ -65,7 +70,7 @@ namespace UrbanJump.EditorTools
             Grade(p, night: false);
 
             var ao = Add(p, "ScreenSpaceAmbientOcclusion");
-            Param(ao, "intensity", 2.2f);
+            Param(ao, "intensity", 2.2f);                             // overcast light lives in the corners: keep AO strong
             Param(ao, "radius", 2.5f);
             Param(ao, "directLightingStrength", 0.3f);
 
@@ -151,6 +156,8 @@ namespace UrbanJump.EditorTools
             var fog = Add(p, "Fog");
             Param(fog, "enabled", false);
             Param(fog, "enableVolumetricFog", false);
+            var noClouds = Add(p, "VolumetricClouds");
+            Param(noClouds, "enable", false);
 
             var exp = Add(p, "Exposure");
             Param(exp, "mode", "Fixed");
@@ -178,6 +185,8 @@ namespace UrbanJump.EditorTools
         {
             var fog = Add(p, "Fog");
             Param(fog, "enableVolumetricFog", false);
+            var clouds = Add(p, "VolumetricClouds");
+            Param(clouds, "enable", false);
             var ao = Add(p, "ScreenSpaceAmbientOcclusion");
             Param(ao, "intensity", 0f);
             var cs = Add(p, "ContactShadows");
