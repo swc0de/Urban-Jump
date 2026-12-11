@@ -81,7 +81,7 @@ Assets/UrbanJump/Scripts/
               DebugOverlay, GameBootstrap
     Level/    LevelBuilder (+ .TestCourse, .Level1), ZoneBlender, RotatingFan
     Audio/    ProceduralAudio (synthesised clips), GameAudio
-Assets/UrbanJump/Audio/   CC0 recordings: footsteps, breaths, checkpoint, fan (CREDITS.md)
+Assets/UrbanJump/Audio/   CC0 recordings: footsteps, breaths, fan; checkpoint boop (CREDITS.md)
     Util/     Spring, MeshBuilder, GameLayers, HdrpBridge
   Editor/     UrbanJumpSetup (menu), ProceduralTextures, MaterialFactory, VolumeProfileFactory
 ```
@@ -239,8 +239,10 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
     shadowless), HDRP volumetric clouds on the *Stormy* preset, a weak high key light with dimmed
     shadows (12 000 lux), rain haze in the fog, rain particles that follow the player, and lightning
     flashes every 7–18 s (`ZoneBlender`). Exposure is pinned at EV 11.5.
-  - **Tunnel**: eight ceiling lights (warm to cold) and its own dark-adapted exposure (EV 3) that
-    the camera adjusts to within about a second of entering.
+  - **Tunnel**: eight hanging lamps (warm to cold) and its own dark-adapted exposure (EV 3) that
+    the camera adjusts to within about a second of entering. Under the low 4 m ceilings at the
+    entrance and exit the lamps are downward spots (a point light there burns the ceiling white),
+    the two nearest the exit are dimmer, and the tunnel has its own gentle bloom.
   - **Night**: a dark gradient sky with faint horizon glow, a 10-lux moon behind the player,
     exposure pinned at EV 1, a cold floodlight and a local fog sea.
   - **Lamps and city windows** use HDRP's emissive *exposure weight 0*, so they glow at the same
@@ -269,7 +271,6 @@ share). Sources and authors are in `Assets/UrbanJump/Audio/CREDITS.md`.
   play them quicker and lighter.
 - **Climbing breath**: a hard inhale-exhale (josephjcox) when you mantle up a ledge (not on
   vaults), at most once every 1.2 s (`breathCooldown`).
-- **Checkpoint**: a struck triangle (cabled_mess), played slightly low.
 - **Fan**: a large industrial ventilation fan (kyles), looped and played as a 3D sound at the
   giant fan, pitched down (`fanPitch`, 0.85) to sound bigger.
 
@@ -280,6 +281,7 @@ share). Sources and authors are in `Assets/UrbanJump/Audio/CREDITS.md`.
 - **Slide** scrape whose volume and pitch follow the slide speed.
 - **Wind** that rises in volume and pitch with your speed: the main sense-of-speed cue.
 - **Rain** while it rains, **thunder** 0.3–3 s after each lightning flash.
+- **Checkpoint**: a soft, low "boop" that drops from 240 to 150 Hz (`Audio/Checkpoint.ogg`).
 - Finish and new-PB chimes.
 
 "Urban Jump > Build Everything" plugs the recordings into `GameAudio`. If any are missing it

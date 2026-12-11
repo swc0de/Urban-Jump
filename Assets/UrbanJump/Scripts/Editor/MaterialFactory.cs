@@ -21,7 +21,7 @@ namespace UrbanJump.EditorTools
         public class Set
         {
             public Material[] concreteWall;
-            public Material concreteFloor, concreteDark, metalRust, sodiumLamp, floodLamp, windowGlass, cityTower, fanMetal, cable;
+            public Material concreteFloor, concreteDark, metalRust, sodiumLamp, floodLamp, tunnelLampWarm, tunnelLampCold, windowGlass, cityTower, fanMetal, cable;
             public Material sleeve, skin, ghost, rain, grimeDecal, dampDecal;
         }
 
@@ -69,6 +69,9 @@ namespace UrbanJump.EditorTools
             // giant bloom in the other. Above the bloom threshold, so they glow everywhere.
             s.sodiumLamp = Emissive("Lamp_Sodium", new Color(1f, 0.55f, 0.2f), 5f);
             s.floodLamp = Emissive("Lamp_Flood", new Color(0.92f, 0.95f, 1f), 7f);
+            // Tunnel strips are seen up close, under the tunnel's dark exposure: far dimmer.
+            s.tunnelLampWarm = Emissive("Lamp_TunnelWarm", new Color(1f, 0.6f, 0.28f), 1.8f);
+            s.tunnelLampCold = Emissive("Lamp_TunnelCold", new Color(0.9f, 0.93f, 0.97f), 1.6f);
 
             s.cityTower = Lit("City_Tower", new Color(0.32f, 0.33f, 0.33f), 0f, 0.2f);
             s.cityTower.SetTexture("_BaseColorMap", t.board.albedo);

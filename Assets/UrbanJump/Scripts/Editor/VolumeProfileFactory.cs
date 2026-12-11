@@ -141,6 +141,12 @@ namespace UrbanJump.EditorTools
             Param(exp, "compensation", 0f);
             Param(exp, "adaptationSpeedDarkToLight", 4f);
             Param(exp, "adaptationSpeedLightToDark", 4f);
+            // Its own, gentle bloom: otherwise it inherits the night's strong glow, and the lamps
+            // a few metres away bloom into a white-out.
+            var bloom = Add(p, "Bloom");
+            Param(bloom, "intensity", 0.08f);
+            Param(bloom, "scatter", 0.5f);
+            Param(bloom, "threshold", 1.3f);
         });
 
         /// <summary>
@@ -221,9 +227,9 @@ namespace UrbanJump.EditorTools
             Param(lgg, "gain", new Vector4(1f, 1f, 1f, 0f));
 
             var bloom = Add(p, "Bloom");
-            Param(bloom, "intensity", night ? 0.45f : 0.18f);
-            Param(bloom, "scatter", night ? 0.8f : 0.65f);
-            Param(bloom, "threshold", night ? 0.8f : 1.0f);
+            Param(bloom, "intensity", night ? 0.28f : 0.18f);
+            Param(bloom, "scatter", night ? 0.7f : 0.65f);
+            Param(bloom, "threshold", night ? 1.0f : 1.0f);
             Param(bloom, "tint", night ? new Color(0.97f, 0.98f, 1f) : new Color(1f, 0.88f, 0.84f));
             Param(bloom, "highQualityFiltering", true);
 

@@ -39,6 +39,8 @@ namespace UrbanJump
         public Material metalRust;
         public Material sodiumLamp;
         public Material floodLamp;
+        public Material tunnelLampWarm;
+        public Material tunnelLampCold;
         public Material windowGlass;
         public Material cityTower;
         public Material fanMetal;

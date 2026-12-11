@@ -24,7 +24,7 @@ namespace UrbanJump
         public static AudioClip Grab => s_grab ??= MakeGrab();
         public static AudioClip Finish => s_finish ??= MakeChime("Finish", 659.25f, 987.77f, 1.4f);
         public static AudioClip FinishPB => s_finishPB ??= MakeChime("FinishPB", 880f, 1318.5f, 1.8f);
-        public static AudioClip Checkpoint => s_checkpoint ??= MakeChime("Checkpoint", 1046.5f, 1568f, 0.35f);
+        public static AudioClip Checkpoint => s_checkpoint ??= MakeBoop();
 
         public static AudioClip[] Steps
         {
@@ -246,6 +246,29 @@ namespace UrbanJump
                 s[i] = a * Mathf.Exp(-t / decay) * Mathf.Clamp01(t / 0.003f) + b * Mathf.Exp(-t2 / decay) * Mathf.Clamp01(t2 / 0.003f);
             }
             return Clip(name, s, 0.5f);
+        }
+
+        /// <summary>
+        /// Checkpoint: a soft, low "boop". A warm tone (fundamental plus a little 2nd and 3rd
+        /// harmonic, so it carries on small speakers) that drops from 240 to 150 Hz in its first
+        /// few tens of milliseconds, then dies away. Same as Audio/Checkpoint.ogg.
+        /// </summary>
+        static AudioClip MakeBoop()
+        {
+            int n = (int)(Rate * 0.45f);
+            var s = new float[n];
+            var lp = new OnePole(1800f);
+            float phase = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate;
+                float f = 150f + 90f * Mathf.Exp(-t / 0.03f);
+                phase += 2f * Mathf.PI * f / Rate;
+                float tone = Mathf.Sin(phase) + 0.35f * Mathf.Sin(2f * phase) + 0.12f * Mathf.Sin(3f * phase);
+                float env = Mathf.Clamp01(t / 0.006f) * Mathf.Exp(-t / 0.11f);
+                s[i] = lp.Run(tone * env);
+            }
+            return Clip("Checkpoint", s, 0.8f);
         }
 
         // ================================================================== Helpers

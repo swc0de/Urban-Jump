@@ -377,6 +377,8 @@ namespace UrbanJump.EditorTools
             lb.metalRust = MaterialFactory.Load("Metal_Rust");
             lb.sodiumLamp = MaterialFactory.Load("Lamp_Sodium");
             lb.floodLamp = MaterialFactory.Load("Lamp_Flood");
+            lb.tunnelLampWarm = MaterialFactory.Load("Lamp_TunnelWarm");
+            lb.tunnelLampCold = MaterialFactory.Load("Lamp_TunnelCold");
             lb.windowGlass = MaterialFactory.Load("Window_Glass");
             lb.cityTower = MaterialFactory.Load("City_Tower");
             lb.fanMetal = MaterialFactory.Load("Metal_Fan");

@@ -6,8 +6,9 @@ namespace UrbanJump
     /// <summary>
     /// All game sound, driven by the movement and world events.
     ///
-    /// Footsteps, climbing breaths, the checkpoint chime and the fan are real CC0 recordings in
-    /// Assets/UrbanJump/Audio (see CREDITS.md there), assigned by "Urban Jump > Build Everything".
+    /// Footsteps, climbing breaths and the fan are real CC0 recordings in Assets/UrbanJump/Audio
+    /// (see CREDITS.md there); the checkpoint "boop" there is synthesised. "Urban Jump > Build
+    /// Everything" assigns them.
     /// Everything else is synthesised by <see cref="ProceduralAudio"/>, which is also the fallback
     /// for any recorded clip that is missing.
     ///
@@ -17,7 +18,7 @@ namespace UrbanJump
     ///   - slide scrape loop following slide speed
     ///   - wind loop whose volume and pitch rise with speed (the main sense-of-speed cue)
     ///   - rain loop while it rains, thunder a moment after each lightning flash
-    ///   - the fan's hum as a 3D sound at the fan; chimes for checkpoints and the finish
+    ///   - the fan's hum as a 3D sound at the fan; a low boop at checkpoints; chimes at the finish
     /// </summary>
     [DefaultExecutionOrder(120)]
     public class GameAudio : MonoBehaviour
@@ -35,7 +36,7 @@ namespace UrbanJump
         [Range(0f, 1f)] public float thunderVolume = 0.9f;
         [Range(0f, 1f)] public float fanVolume = 0.8f;
         [Range(0f, 1f)] public float breathVolume = 0.6f;
-        [Range(0f, 1f)] public float checkpointVolume = 0.45f;
+        [Range(0f, 1f)] public float checkpointVolume = 0.6f;
 
         [Header("Recorded clips (empty = synthesised fallback)")]
         public AudioClip[] footstepClips;
@@ -100,8 +101,7 @@ namespace UrbanJump
             if (timer != null) timer.RunFinished += (_, pb) => Play(pb ? ProceduralAudio.FinishPB : ProceduralAudio.Finish, 0.7f, 1f);
             if (checkpoints != null) checkpoints.CheckpointReached += _ =>
             {
-                if (checkpointClip != null) Play(checkpointClip, checkpointVolume, 0.9f);
-                else Play(ProceduralAudio.Checkpoint, checkpointVolume * 0.8f, 1f);
+                Play(checkpointClip != null ? checkpointClip : ProceduralAudio.Checkpoint, checkpointVolume, 1f);
             };
         }
 

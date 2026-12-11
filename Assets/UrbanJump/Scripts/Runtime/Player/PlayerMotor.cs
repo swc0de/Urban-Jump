@@ -92,6 +92,8 @@ namespace UrbanJump
         float _landingPenaltyUntil;
         Vector3 _externalAcceleration;
         bool _frozen;
+        bool _edgeClip;
+        Vector3 _edgeClipNormal;
 
         // Last wall the capsule touched (used by wall-kick as a fallback contact).
         public Vector3 LastWallNormal { get; private set; }
@@ -453,11 +455,25 @@ namespace UrbanJump
             bool snap = IsGrounded && Time.time - LastJumpTime > 0.12f;
             Vector3 preVelocity = Velocity;
 
+            _edgeClip = false;
             CollisionFlags flags = Controller.Move(Velocity * dt);
             if ((flags & CollisionFlags.Above) != 0 && Velocity.y > 0f) Velocity.y = 0f;
 
-            if ((flags & CollisionFlags.Sides) != 0 && State == MoveState.Airborne && !IsGrounded)
-                TryLedgeAssist(preVelocity);
+            bool airborne = State == MoveState.Airborne && !IsGrounded;
+            bool assisted = false;
+            if (((flags & CollisionFlags.Sides) != 0 || _edgeClip) && airborne)
+                assisted = TryLedgeAssist(preVelocity, _edgeClip);
+            if (_edgeClip && !assisted)
+            {
+                // Not something we can step onto after all: behave like any other wall.
+                float into = Vector3.Dot(Velocity, _edgeClipNormal);
+                if (into < 0f) Velocity -= _edgeClipNormal * into;
+                if (Mathf.Abs(_edgeClipNormal.y) < 0.3f)
+                {
+                    LastWallNormal = _edgeClipNormal;
+                    LastWallContactTime = Time.time;
+                }
+            }
 
             if (snap) SnapToGround();
         }
@@ -468,10 +484,10 @@ namespace UrbanJump
         /// near edge of the next platform stops dead in mid-air - an "invisible wall", because the
         /// feet are out of view.
         /// </summary>
-        void TryLedgeAssist(Vector3 preVelocity)
+        bool TryLedgeAssist(Vector3 preVelocity, bool edgeClip)
         {
             Vector3 flat = new Vector3(preVelocity.x, 0f, preVelocity.z);
-            if (flat.sqrMagnitude < 4f || preVelocity.y > 6f) return;
+            if (flat.sqrMagnitude < 4f || preVelocity.y > 6f) return false;
             Vector3 dir = flat.normalized;
 
             Vector3 feet = transform.position;
@@ -479,18 +495,27 @@ namespace UrbanJump
             const float probeR = 0.15f;
             Vector3 origin = feet + dir * (settings.radius + 0.3f) + Vector3.up * (h + probeR + 0.05f);
             if (!Physics.SphereCast(origin, probeR, Vector3.down, out RaycastHit top, h + 0.4f, GameLayers.SolidMask, QueryTriggerInteraction.Ignore))
-                return;
-            if (top.normal.y < 0.7f) return;                       // not something you can stand on
+                return false;
+            if (top.normal.y < 0.7f) return false;                 // not something you can stand on
 
             float rise = top.point.y - feet.y;
-            if (rise <= 0.02f || rise > h) return;
+            if (rise > h) return false;
+            if (rise <= 0.02f)
+            {
+                // The rounded bottom of the capsule is already level with the edge and rolling
+                // over it: keep the speed and let the capsule ride up onto the top.
+                if (!edgeClip || _edgeClipNormal.y < 0.2f) return false;
+                Velocity = new Vector3(flat.x, preVelocity.y, flat.z);
+                return true;
+            }
 
             Vector3 target = feet + Vector3.up * (rise + 0.03f);
-            if (!CapsuleFits(target + dir * 0.1f, Controller.height)) return;
+            if (!CapsuleFits(target + dir * 0.1f, Controller.height)) return false;
 
             Controller.Move(Vector3.up * (rise + 0.03f));
             Controller.Move(dir * 0.1f);
             Velocity = new Vector3(flat.x, Mathf.Max(0f, preVelocity.y), flat.z);
+            return true;
         }
 
         void SnapToGround()
@@ -512,6 +537,18 @@ namespace UrbanJump
             // so we slide along it instead of 'sticking' with a stale velocity.
             if (hit.normal.y < 0.7f)
             {
+                // Feet clipping the top edge of a platform in mid-air. The contact normal points up
+                // and back at an angle, so cancelling velocity "into" it would stop the run dead in
+                // mid-air (an invisible wall, because the feet are out of view). Leave the velocity
+                // alone and let MoveCapsule step up onto the platform (or treat it as a wall after all).
+                if (State == MoveState.Airborne && !IsGrounded && hit.normal.y > -0.05f
+                    && hit.point.y - transform.position.y < settings.ledgeAssistHeight + 0.05f)
+                {
+                    _edgeClip = true;
+                    _edgeClipNormal = hit.normal;
+                    return;
+                }
+
                 float into = Vector3.Dot(Velocity, hit.normal);
                 if (into < 0f) Velocity -= hit.normal * into;
 

@@ -210,10 +210,13 @@ namespace UrbanJump
             Beak(new Vector3(-5f, 51f, 146f), Vector3.back, 3f, 1.2f);
             Beak(new Vector3(13f, 51f, 146f), Vector3.back, 3f, 1.2f);
 
-            // Pendant lights every 8 m, all hung 3.5 m above the local floor (clear of the camera at the top of a jump) so every stretch of the
-            // tunnel is lit the same (ceiling-mounted lights were 4 m up at the ends and 8 m up over
-            // the slope, which made the low exit section blinding). Warm near the storm end, cooler
-            // near the night end. Sized for the tunnel's EV 3 exposure (VolumeProfileFactory.Tunnel).
+            // Pendant lights every 8 m, all hung 3.5 m above the local floor (clear of the camera at
+            // the top of a jump) so every stretch of the tunnel is lit the same. Warm near the storm
+            // end, cooler near the night end. Sized for the tunnel's EV 3 exposure
+            // (VolumeProfileFactory.Tunnel). Where the ceiling is low (the 4 m entrance and exit
+            // sections) a point light half a metre under it burns the ceiling white, so those lamps
+            // are spots aimed down instead, and the two nearest the exit are dimmer still because
+            // the exposure opens up to the night's just past the exit.
             for (int i = 0; i < 8; i++)
             {
                 float z = 151f + i * 8f;
@@ -222,14 +225,25 @@ namespace UrbanJump
                 float lampY = floor + 3.5f;
                 Color c = Color.Lerp(TunnelWarm, TunnelCold, i / 7f);
                 bool warm = i < 4;
+                Material strip = warm ? (tunnelLampWarm != null ? tunnelLampWarm : sodiumLamp)
+                                      : (tunnelLampCold != null ? tunnelLampCold : floodLamp);
                 EmissiveBox(warm ? "TunnelStripsWarm" : "TunnelStripsCold", new Vector3(4f, lampY, z), new Vector3(0.18f, 0.06f, 1.4f),
-                    warm ? sodiumLamp : floodLamp, Quaternion.identity);
+                    strip, Quaternion.identity);
                 if (ceiling - lampY > 0.15f)
                     EmissiveBox("TunnelPendants", new Vector3(4f, (ceiling + lampY) * 0.5f, z), new Vector3(0.03f, ceiling - lampY, 0.03f), cable, Quaternion.identity);
-                Light l = AddLight("TunnelLight_" + i, LightType.Point, new Vector3(4f, lampY - 0.25f, z), Quaternion.identity, c, 2600f, 14f);
+                bool lowCeiling = ceiling - lampY < 1.5f;
+                float lumens = 2600f * (i == 7 ? 0.45f : i == 6 ? 0.7f : 1f);
+                Light l = lowCeiling
+                    ? AddLight("TunnelLight_" + i, LightType.Spot, new Vector3(4f, lampY - 0.1f, z), Quaternion.LookRotation(Vector3.down, Vector3.forward), c, lumens, 12f, 150f)
+                    : AddLight("TunnelLight_" + i, LightType.Point, new Vector3(4f, lampY - 0.25f, z), Quaternion.identity, c, lumens, 14f);
                 // Keep the lamps from lighting the tunnel haze into a white-out.
                 System.Type hdLight = HdrpBridge.FindType(HdrpBridge.Ns + "HDAdditionalLightData");
-                if (l != null && hdLight != null) HdrpBridge.Set(l.GetComponent(hdLight), "volumetricDimmer", 0.25f);
+                if (l != null && hdLight != null)
+                {
+                    HdrpBridge.Set(l.GetComponent(hdLight), "volumetricDimmer", 0.25f);
+                    // Same luminous intensity as a point light of these lumens, not concentrated in the cone.
+                    if (lowCeiling) HdrpBridge.Set(l, "enableSpotReflector", false);
+                }
             }
 
             Marker("TunnelStart", new Vector3(4f, 32.4f, 146f), 0f);
@@ -296,7 +310,10 @@ namespace UrbanJump
             mast.AddBox(Matrix4x4.Translate(new Vector3(13.4f, 41f, 266f)), new Vector3(1.2f, 0.15f, 0.15f));
             EmissiveBox("FloodLamps", new Vector3(12.8f, 40.8f, 266f), new Vector3(0.5f, 0.3f, 0.6f), floodLamp, Quaternion.identity);
             Vector3 fp = new Vector3(12.7f, 40.5f, 266f);
-            AddLight("WallFlood", LightType.Spot, fp, Quaternion.LookRotation(new Vector3(8.5f, 28.5f, 266f) - fp), FloodColor, 24000f, 45f, 60f, true);
+            Light flood = AddLight("WallFlood", LightType.Spot, fp, Quaternion.LookRotation(new Vector3(8.5f, 28.5f, 266f) - fp), FloodColor, 24000f, 45f, 60f, true);
+            // Its beam through the night fog is visible from the tunnel exit; keep it a beam, not a glare.
+            System.Type hdFlood = HdrpBridge.FindType(HdrpBridge.Ns + "HDAdditionalLightData");
+            if (flood != null && hdFlood != null) HdrpBridge.Set(flood.GetComponent(hdFlood), "volumetricDimmer", 0.4f);
         }
 
         /// <summary>
