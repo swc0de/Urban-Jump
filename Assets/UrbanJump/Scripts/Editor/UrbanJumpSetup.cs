@@ -230,6 +230,7 @@ namespace UrbanJump.EditorTools
             audio.zoneBlender = blender;
             audio.timer = timer;
             audio.checkpoints = cps;
+            AssignRecordedAudio(audio);
 
             WireSceneReferences(lb);
 
@@ -410,6 +411,36 @@ namespace UrbanJump.EditorTools
         }
 
         /// <summary>Hooks up references that point into the generated level (fan airflow -> player).</summary>
+        const string AudioFolder = "Assets/UrbanJump/Audio";
+
+        /// <summary>
+        /// Hooks the CC0 recordings in Assets/UrbanJump/Audio into GameAudio. Anything missing
+        /// stays empty and GameAudio falls back to its synthesised version.
+        /// </summary>
+        static void AssignRecordedAudio(GameAudio audio)
+        {
+            audio.footstepClips = LoadClips(AudioFolder + "/Footsteps");
+            audio.breathClips = LoadClips(AudioFolder + "/Breath");
+            audio.checkpointClip = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioFolder + "/Checkpoint.ogg");
+            audio.fanLoop = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioFolder + "/FanLoop.ogg");
+            if (audio.footstepClips.Length == 0 || audio.breathClips.Length == 0 || audio.checkpointClip == null || audio.fanLoop == null)
+                Debug.LogWarning("[UrbanJump] Some recorded sounds are missing from " + AudioFolder +
+                                 " (copy that folder from the download). Synthesised sounds are used instead.");
+        }
+
+        static AudioClip[] LoadClips(string folder)
+        {
+            var clips = new List<AudioClip>();
+            if (!AssetDatabase.IsValidFolder(folder)) return clips.ToArray();
+            foreach (var guid in AssetDatabase.FindAssets("t:AudioClip", new[] { folder }))
+            {
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(guid));
+                if (clip != null) clips.Add(clip);
+            }
+            clips.Sort((x, y) => string.CompareOrdinal(x.name, y.name));
+            return clips.ToArray();
+        }
+
         static void WireSceneReferences(LevelBuilder lb)
         {
             var motor = Object.FindFirstObjectByType<PlayerMotor>();

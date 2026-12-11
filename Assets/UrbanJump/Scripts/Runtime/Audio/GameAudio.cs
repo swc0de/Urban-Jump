@@ -4,10 +4,15 @@ using UnityEngine;
 namespace UrbanJump
 {
     /// <summary>
-    /// All game sound, driven by the movement and world events. Clips come from
-    /// <see cref="ProceduralAudio"/>; nothing is loaded from disk.
+    /// All game sound, driven by the movement and world events.
+    ///
+    /// Footsteps, climbing breaths, the checkpoint chime and the fan are real CC0 recordings in
+    /// Assets/UrbanJump/Audio (see CREDITS.md there), assigned by "Urban Jump > Build Everything".
+    /// Everything else is synthesised by <see cref="ProceduralAudio"/>, which is also the fallback
+    /// for any recorded clip that is missing.
     ///
     ///   - footsteps on the head-bob's down beat (so sound and camera agree), wall-run steps
+    ///   - a hard breath when you climb up a ledge
     ///   - jump whoosh, landing thud scaled by impact speed, hands on ledges, wall kicks
     ///   - slide scrape loop following slide speed
     ///   - wind loop whose volume and pitch rise with speed (the main sense-of-speed cue)
@@ -29,6 +34,18 @@ namespace UrbanJump
         [Range(0f, 1f)] public float rainVolume = 0.4f;
         [Range(0f, 1f)] public float thunderVolume = 0.9f;
         [Range(0f, 1f)] public float fanVolume = 0.8f;
+        [Range(0f, 1f)] public float breathVolume = 0.6f;
+        [Range(0f, 1f)] public float checkpointVolume = 0.45f;
+
+        [Header("Recorded clips (empty = synthesised fallback)")]
+        public AudioClip[] footstepClips;
+        public AudioClip[] breathClips;
+        public AudioClip checkpointClip;
+        public AudioClip fanLoop;
+        [Tooltip("Pitch of the fan recording. Below 1 makes it sound bigger and slower.")]
+        [Range(0.5f, 1.5f)] public float fanPitch = 0.85f;
+        [Tooltip("Minimum seconds between climbing breaths, so chained mantles don't stack up.")]
+        public float breathCooldown = 1.2f;
 
         AudioSource _wind, _rain, _slide, _fan;
         AudioSource[] _voices, _thunderVoices;
@@ -36,7 +53,8 @@ namespace UrbanJump
         float _windVol, _rainVol, _slideVol;
         float _wallStepDistance;
         Vector3 _lastFeet;
-        int _lastStep = -1;
+        int _lastStep = -1, _lastBreath = -1;
+        float _nextBreathTime;
         readonly List<(float time, float volume, float pitch)> _pendingThunder = new List<(float, float, float)>();
 
         void Start()
@@ -53,7 +71,8 @@ namespace UrbanJump
             var fan = FindFirstObjectByType<RotatingFan>();
             if (fan != null)
             {
-                _fan = MakeSource("FanHum", ProceduralAudio.FanHum, true, fan.transform);
+                _fan = MakeSource("FanHum", fanLoop != null ? fanLoop : ProceduralAudio.FanHum, true, fan.transform);
+                if (fanLoop != null) _fan.pitch = fanPitch;
                 _fan.spatialBlend = 1f;
                 _fan.rolloffMode = AudioRolloffMode.Logarithmic;
                 _fan.minDistance = 8f;
@@ -67,7 +86,7 @@ namespace UrbanJump
                 motor.Jumped += OnJumped;
                 motor.Landed += OnLanded;
                 motor.Teleported += () => { _wallStepDistance = 0f; _lastFeet = motor.transform.position; };
-                if (motor.Mantle != null) motor.Mantle.Started += _ => Play(ProceduralAudio.Grab, 0.7f, Random.Range(0.92f, 1.08f));
+                if (motor.Mantle != null) motor.Mantle.Started += OnMantle;
                 if (motor.WallRun != null)
                 {
                     motor.WallRun.Started += _ => Step(1.1f, 1.08f);
@@ -79,7 +98,11 @@ namespace UrbanJump
             if (cameraFeel != null) cameraFeel.Footstep += () => Step(1f, 1f);
             if (zoneBlender != null) zoneBlender.LightningStruck += OnLightning;
             if (timer != null) timer.RunFinished += (_, pb) => Play(pb ? ProceduralAudio.FinishPB : ProceduralAudio.Finish, 0.7f, 1f);
-            if (checkpoints != null) checkpoints.CheckpointReached += _ => Play(ProceduralAudio.Checkpoint, 0.35f, 1f);
+            if (checkpoints != null) checkpoints.CheckpointReached += _ =>
+            {
+                if (checkpointClip != null) Play(checkpointClip, checkpointVolume, 0.9f);
+                else Play(ProceduralAudio.Checkpoint, checkpointVolume * 0.8f, 1f);
+            };
         }
 
         AudioSource MakeSource(string name, AudioClip clip, bool loop, Transform parent = null)
@@ -176,6 +199,17 @@ namespace UrbanJump
             }
         }
 
+        void OnMantle(bool vault)
+        {
+            Play(ProceduralAudio.Grab, vault ? 0.5f : 0.7f, Random.Range(0.92f, 1.08f));
+            if (vault || breathClips == null || breathClips.Length == 0 || Time.time < _nextBreathTime) return;
+            _nextBreathTime = Time.time + breathCooldown;
+            int i = Random.Range(0, breathClips.Length);
+            if (i == _lastBreath && breathClips.Length > 1) i = (i + 1) % breathClips.Length;
+            _lastBreath = i;
+            Play(breathClips[i], breathVolume, Random.Range(0.96f, 1.04f));
+        }
+
         void OnLightning(float amplitude)
         {
             // 0.3-3 s delay: some strikes are close (loud, early), some far.
@@ -186,16 +220,26 @@ namespace UrbanJump
 
         void Step(float volume, float pitch)
         {
-            var steps = ProceduralAudio.Steps;
+            var steps = footstepClips != null && footstepClips.Length > 0 ? footstepClips : ProceduralAudio.Steps;
             int i = Random.Range(0, steps.Length);
             if (i == _lastStep) i = (i + 1) % steps.Length;   // never the same sample twice in a row
             _lastStep = i;
             Play(steps[i], volume * footstepVolume, pitch * Random.Range(0.94f, 1.06f));
         }
 
+        bool IsBreath(AudioClip clip)
+        {
+            if (clip == null || breathClips == null) return false;
+            foreach (var b in breathClips) if (b == clip) return true;
+            return false;
+        }
+
         void Play(AudioClip clip, float volume, float pitch)
         {
             if (clip == null || _voices == null) return;
+            // A voice still playing a breath is skipped so a burst of footsteps can't cut it off.
+            for (int tries = 0; tries < _voices.Length && _voices[_nextVoice].isPlaying && IsBreath(_voices[_nextVoice].clip); tries++)
+                _nextVoice = (_nextVoice + 1) % _voices.Length;
             var src = _voices[_nextVoice];
             _nextVoice = (_nextVoice + 1) % _voices.Length;
             src.clip = clip;
