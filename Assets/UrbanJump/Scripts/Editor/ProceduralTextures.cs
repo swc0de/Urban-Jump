@@ -173,6 +173,72 @@ namespace UrbanJump.EditorTools
             return Save("Decal_Grime", w, hgt, c, TexKind.SRGBAlpha);
         }
 
+        /// <summary>
+        /// Soft, ragged-edged patch (white; shape and mottling in alpha). Tinted by the decal
+        /// material: formwork panels that cured a different shade, and patched repairs.
+        /// </summary>
+        public static Texture2D PatchDecal(int size = 512)
+        {
+            var c = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                // Rounded-rectangle distance with a noisy border.
+                float dx = Mathf.Abs(u - 0.5f) * 2f, dy = Mathf.Abs(v - 0.5f) * 2f;
+                float d = Mathf.Pow(Mathf.Pow(dx, 6f) + Mathf.Pow(dy, 6f), 1f / 6f);
+                float ragged = Noise.Fbm(u * 8f, v * 8f, 8, 8, 4, 141) * 0.22f;
+                float body = 1f - Mathf.SmoothStep(0.72f, 0.95f, d + ragged);
+                float mott = 0.75f + Noise.Fbm(u * 16f, v * 16f, 16, 16, 3, 143) * 0.5f;
+                c[y * size + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(body * mott));
+            }
+            return Save("Decal_Patch", size, size, c, TexKind.SRGBAlpha);
+        }
+
+        /// <summary>Rust bleeding down from a metal fixing at the top centre of the image.</summary>
+        public static Texture2D RustStreakDecal(int w = 128, int hgt = 512)
+        {
+            var c = new Color[w * hgt];
+            for (int y = 0; y < hgt; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float u = (x + 0.5f) / w, fromTop = 1f - (y + 0.5f) / hgt;
+                // Narrow at the source, widening and fading as it runs down; broken into rivulets.
+                float width = Mathf.Lerp(0.08f, 0.32f, fromTop);
+                float across = Mathf.Abs(u - 0.5f) / width;
+                float rivulets = 0.55f + Noise.Fbm(u * 24f, fromTop * 2f, 24, 2, 3, 151) * 0.9f;
+                float a = Mathf.Exp(-across * across * 2.5f) * Mathf.Pow(1f - fromTop, 1.6f) * Mathf.Clamp01(rivulets);
+                float source = Mathf.Exp(-Mathf.Pow((u - 0.5f) / 0.07f, 2f) - Mathf.Pow(fromTop / 0.04f, 2f));
+                c[y * w + x] = new Color(0.36f, 0.17f, 0.07f, Mathf.Clamp01(a * 0.85f + source));
+            }
+            return Save("Decal_RustStreak", w, hgt, c, TexKind.SRGBAlpha);
+        }
+
+        /// <summary>Weathered, creosoted timber for utility poles and crossarms (1.5 m tile, grain along V).</summary>
+        public static ConcreteSet PoleWood(int size = 512)
+        {
+            var h = new float[size * size];
+            var a = new Color[size * size];
+            var sm = new float[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                int i = y * size + x;
+                float grain = Noise.Fbm(u * 48f, v * 3f, 48, 3, 4, 171);
+                float rings = Noise.Perlin(u * 96f, v * 4f, 96, 4, 173);
+                // Long drying checks (cracks) running with the grain.
+                float check = Mathf.Clamp01(1f - Mathf.Abs(Noise.Perlin(u * 10f, v * 1.5f, 10, 2, 175)) * 22f)
+                              * Mathf.Clamp01(Noise.Fbm(u * 6f, v * 3f, 6, 3, 2, 177) * 3f);
+                float weather = Noise.Fbm(u * 4f, v * 4f, 4, 4, 3, 179);
+                h[i] = 0.5f + grain * 0.15f + rings * 0.05f - check * 0.9f;
+                float g = 0.16f + grain * 0.04f + rings * 0.015f + weather * 0.04f - check * 0.08f;
+                a[i] = new Color(g * 1.12f, g * 1.0f, g * 0.86f);           // grey-brown, sun-bleached creosote
+                sm[i] = Mathf.Clamp01(0.18f + weather * 0.08f - check * 0.1f);
+            }
+            return Finish("Wood_Pole", size, a, h, sm, 1.6f);
+        }
+
         /// <summary>Damp band rising from a wall base. Bottom of the image is the base.</summary>
         public static Texture2D DampDecal(int w = 1024, int hgt = 256)
         {

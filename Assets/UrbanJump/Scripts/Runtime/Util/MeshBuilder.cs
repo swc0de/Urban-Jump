@@ -92,7 +92,11 @@ namespace UrbanJump
                 }
             }
             if (b <= 0f) return;
+            AddBevelEdgesAndCorners(m, h, b);
+        }
 
+        void AddBevelEdgesAndCorners(Matrix4x4 m, Vector3 h, float b)
+        {
             // 12 edge chamfers
             for (int i = 0; i < 3; i++)
             {
@@ -120,6 +124,117 @@ namespace UrbanJump
                 Vector3 p2 = new Vector3(sx * (h.x - b), sy * (h.y - b), sz * h.z);
                 AddTriangle(m.MultiplyPoint3x4(p0), m.MultiplyPoint3x4(p1), m.MultiplyPoint3x4(p2), m.MultiplyVector(n).normalized);
             }
+        }
+
+        /// <summary>
+        /// Chamfered box whose six faces are subdivided and gently warped inward by up to
+        /// <paramref name="amp"/> metres, like real cast concrete: formwork bowing between ties,
+        /// uneven pours. The warp fades to zero towards every face edge, so the edges stay straight
+        /// and the chamfers still meet the faces exactly. Faces are smooth-shaded within themselves
+        /// (the warp catches grazing light), edges stay hard. <paramref name="topAmp"/> scales the
+        /// warp on upward faces so walkable tops stay nearly flat.
+        /// </summary>
+        public void AddIrregularBox(Matrix4x4 m, Vector3 size, float bevel, float amp, int seed, float topAmp = 0.3f, float cell = 0.75f, int maxCells = 32)
+        {
+            Vector3 h = size * 0.5f;
+            float b = Mathf.Clamp(bevel, 0f, 0.45f * Mathf.Min(size.x, Mathf.Min(size.y, size.z)));
+            Vector3 seedOff = new Vector3(Hash01(seed, 1) * 97f, Hash01(seed, 2) * 97f, Hash01(seed, 3) * 97f);
+
+            for (int axis = 0; axis < 3; axis++)
+            {
+                int j = (axis + 1) % 3, k = (axis + 2) % 3;
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    Vector3 n = Axis(axis) * s;
+                    float faceAmp = amp * (axis == 1 && s > 0 ? topAmp : 1f);
+                    float uj = h[j] - b, uk = h[k] - b;
+                    int nj = Mathf.Clamp(Mathf.CeilToInt(2f * uj / cell), 1, maxCells);
+                    int nk = Mathf.Clamp(Mathf.CeilToInt(2f * uk / cell), 1, maxCells);
+                    if (faceAmp <= 0f || (nj == 1 && nk == 1))
+                    {
+                        AddQuadM(m, Compose(axis, s * h[axis], j, -uj, k, -uk), Compose(axis, s * h[axis], j, uj, k, -uk),
+                                    Compose(axis, s * h[axis], j, uj, k, uk), Compose(axis, s * h[axis], j, -uj, k, uk), n);
+                        continue;
+                    }
+                    float fadeDist = Mathf.Min(0.6f, 0.5f * Mathf.Min(uj, uk));
+                    var P = new Vector3[(nj + 1) * (nk + 1)];
+                    for (int a = 0; a <= nj; a++)
+                    for (int c = 0; c <= nk; c++)
+                    {
+                        float pj = Mathf.Lerp(-uj, uj, a / (float)nj), pk = Mathf.Lerp(-uk, uk, c / (float)nk);
+                        Vector3 local = Compose(axis, s * h[axis], j, pj, k, pk);
+                        float edge = Mathf.Min(uj - Mathf.Abs(pj), uk - Mathf.Abs(pk));
+                        float fade = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(edge / Mathf.Max(0.001f, fadeDist)));
+                        // Inward only (0 .. -amp), so the surface never pokes out past the collider.
+                        float w = Warp(local + seedOff);
+                        P[a * (nk + 1) + c] = local - n * (w * faceAmp * fade);
+                    }
+                    Vector3 nw = m.MultiplyVector(n).normalized;
+                    for (int a = 0; a < nj; a++)
+                    for (int c = 0; c < nk; c++)
+                    {
+                        int i00 = a * (nk + 1) + c, i10 = (a + 1) * (nk + 1) + c, i11 = (a + 1) * (nk + 1) + c + 1, i01 = a * (nk + 1) + c + 1;
+                        AddQuadSmooth(m, P[i00], P[i10], P[i11], P[i01],
+                            GridNormal(P, a, c, nj, nk, n), GridNormal(P, a + 1, c, nj, nk, n),
+                            GridNormal(P, a + 1, c + 1, nj, nk, n), GridNormal(P, a, c + 1, nj, nk, n), nw);
+                    }
+                }
+            }
+            if (b <= 0f) return;
+            AddBevelEdgesAndCorners(m, h, b);
+        }
+
+        /// <summary>Smooth noise in [0, 1]: two octaves (about 3 m and 1.1 m) of value noise.</summary>
+        static float Warp(Vector3 p)
+        {
+            return Mathf.Clamp01(0.68f * ValueNoise(p / 3.1f) + 0.32f * ValueNoise(p / 1.1f + new Vector3(13.1f, 7.7f, 3.3f)));
+        }
+
+        static float ValueNoise(Vector3 p)
+        {
+            int x0 = Mathf.FloorToInt(p.x), y0 = Mathf.FloorToInt(p.y), z0 = Mathf.FloorToInt(p.z);
+            float fx = p.x - x0, fy = p.y - y0, fz = p.z - z0;
+            fx = fx * fx * (3f - 2f * fx); fy = fy * fy * (3f - 2f * fy); fz = fz * fz * (3f - 2f * fz);
+            float V(int a, int b2, int c) => Hash01(a * 73856093 ^ b2 * 19349663 ^ c * 83492791, 7);
+            float x00 = Mathf.Lerp(V(x0, y0, z0), V(x0 + 1, y0, z0), fx);
+            float x10 = Mathf.Lerp(V(x0, y0 + 1, z0), V(x0 + 1, y0 + 1, z0), fx);
+            float x01 = Mathf.Lerp(V(x0, y0, z0 + 1), V(x0 + 1, y0, z0 + 1), fx);
+            float x11 = Mathf.Lerp(V(x0, y0 + 1, z0 + 1), V(x0 + 1, y0 + 1, z0 + 1), fx);
+            return Mathf.Lerp(Mathf.Lerp(x00, x10, fy), Mathf.Lerp(x01, x11, fy), fz);
+        }
+
+        static float Hash01(int x, int seed)
+        {
+            unchecked
+            {
+                uint hsh = (uint)(x * 374761393 + seed * 668265263);
+                hsh = (hsh ^ (hsh >> 13)) * 1274126177u;
+                hsh ^= hsh >> 16;
+                return (hsh & 0xFFFFFF) / 16777216f;
+            }
+        }
+
+        static Vector3 GridNormal(Vector3[] P, int a, int c, int nj, int nk, Vector3 faceN)
+        {
+            int a0 = Mathf.Max(0, a - 1), a1 = Mathf.Min(nj, a + 1), c0 = Mathf.Max(0, c - 1), c1 = Mathf.Min(nk, c + 1);
+            Vector3 tj = P[a1 * (nk + 1) + c] - P[a0 * (nk + 1) + c];
+            Vector3 tk = P[a * (nk + 1) + c1] - P[a * (nk + 1) + c0];
+            Vector3 nn = Vector3.Cross(tj, tk);
+            if (Vector3.Dot(nn, faceN) < 0f) nn = -nn;
+            return nn.sqrMagnitude > 1e-12f ? nn.normalized : faceN;
+        }
+
+        void AddQuadSmooth(Matrix4x4 m, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 na, Vector3 nb, Vector3 nc, Vector3 nd, Vector3 faceNormalWorld)
+        {
+            Vector3 wa = m.MultiplyPoint3x4(a), wb = m.MultiplyPoint3x4(b), wc = m.MultiplyPoint3x4(c), wd = m.MultiplyPoint3x4(d);
+            bool flip = Vector3.Dot(Vector3.Cross(wb - wa, wc - wa), faceNormalWorld) < 0f;
+            int i = _v.Count;
+            _v.Add(wa); _v.Add(wb); _v.Add(wc); _v.Add(wd);
+            _n.Add(m.MultiplyVector(na).normalized); _n.Add(m.MultiplyVector(nb).normalized);
+            _n.Add(m.MultiplyVector(nc).normalized); _n.Add(m.MultiplyVector(nd).normalized);
+            _uv.Add(PlanarUV(wa, faceNormalWorld)); _uv.Add(PlanarUV(wb, faceNormalWorld)); _uv.Add(PlanarUV(wc, faceNormalWorld)); _uv.Add(PlanarUV(wd, faceNormalWorld));
+            if (!flip) { _t.Add(i); _t.Add(i + 1); _t.Add(i + 2); _t.Add(i); _t.Add(i + 2); _t.Add(i + 3); }
+            else { _t.Add(i); _t.Add(i + 2); _t.Add(i + 1); _t.Add(i); _t.Add(i + 3); _t.Add(i + 2); }
         }
 
         void AddQuadM(Matrix4x4 m, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n)

@@ -219,16 +219,31 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
 
 ## 6. Look and atmosphere
 
-- **Geometry**: modular boxes with 4 cm bevels (`LevelBuilder.bevel`), built by `MeshBuilder` and flat-shaded. Beaks,
-  window grids, drainpipes, poles, cables and a brutalist background city fill the
-  backdrop.
+- **Geometry**: modular blocks built by `MeshBuilder`. Concrete blocks are **not perfect boxes**
+  (`LevelBuilder.irregularBlocks`): every face is subdivided and warped inward by up to 1.8 cm
+  (`surfaceWarp`) like real cast concrete, the warp fading out at the edges so they stay
+  straight, and the edge chamfer varies from 3 to 7 cm block to block. Walkable tops are kept
+  nearly flat. Colliders are still exact boxes, so none of this changes how the course plays.
+- **Architectural trim** (`architecturalTrim`, visual only): copings with a drip overhang on
+  wall tops, a projecting cornice band just under roof edges, and dark sealed movement joints
+  every 8–11 m on long faces. Beaks, window grids, drainpipes and a brutalist background city
+  fill out the rest.
+- **Street furniture**:
+  - utility poles are creosoted timber on concrete footings, leaning very slightly, with a
+    braced crossarm, three glazed pin insulators, a lower telecom bracket with thicker lines,
+    step bolts, a pole-mounted transformer on some, a guy wire on the end pole, and lines that
+    terminate on insulated anchors on the walls;
+  - railings have bolted base plates, a round handrail and knee rail;
+  - the rooftop plant is proper air-handling units: louvred galvanised cabinets on plinths,
+    fan guards on top and refrigerant pipes into the roof.
 - **Concrete**:
   - HDRP/Lit with **world-space triplanar** mapping, so nothing needs UVs and textures never
     stretch;
-  - board-form planks, pitting and trowel noise, with a detail normal map;
-  - three wall variants (A/B/C) with different scale and tint, mixed per object;
-  - **grime streaks** and **damp bases** are HDRP decal projectors placed on each tall face by
-    `LevelBuilder.Weather()`.
+  - three wall variants (A/B/C), each in three shades with the stain layer shifted (nine
+    materials), picked per block, so neighbouring blocks never read as one surface;
+  - **grime streaks**, **damp bases**, **formwork patches/repairs** (lighter and darker) and
+    **rust streaks** under railing posts, pipe brackets and cable anchors are HDRP decal
+    projectors placed per face by `LevelBuilder.Weather()` and the street-furniture builders.
 - **Textures**: the concrete and rust use **CC0 photo scans from Poly Haven**
   (`Assets/UrbanJump/PhotoTextures/`; sources and authors in `CREDITS.md` there). Each wall
   variant is a different scan, tiled at its real-world size (2–4 m). They were levelled to the

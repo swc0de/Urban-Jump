@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using UnityEditor;
 using UnityEngine;
@@ -23,6 +24,7 @@ namespace UrbanJump.EditorTools
             public Material[] concreteWall;
             public Material concreteFloor, concreteDark, metalRust, sodiumLamp, floodLamp, tunnelLampWarm, tunnelLampCold, windowGlass, cityTower, fanMetal, cable;
             public Material sleeve, skin, ghost, rain, grimeDecal, dampDecal;
+            public Material poleWood, ceramic, galvanized, patchDarkDecal, patchLightDecal, rustStreakDecal;
         }
 
         public class Textures
@@ -35,6 +37,8 @@ namespace UrbanJump.EditorTools
             public Texture2D macroWall, macroFloor;
             /// <summary>Background tower facade (windows match cityWindows).</summary>
             public ProceduralTextures.ConcreteSet facade;
+            public ProceduralTextures.ConcreteSet poleWood;
+            public Texture2D patch, rustStreak;
         }
 
         public static Set CreateAll(Textures t)
@@ -44,12 +48,16 @@ namespace UrbanJump.EditorTools
 
             // ---- Concrete: three wall variants differing in tone, board spacing and roughness.
             // With photo textures each variant is a different scan, tiled at its real-world size.
-            s.concreteWall = new[]
+            // Each comes in three shades (no two pours ever cure the same colour) with the stain
+            // layer shifted, so neighbouring blocks don't read as one continuous surface.
+            var walls = new List<Material>();
+            for (int v = 0; v < 3; v++)
             {
-                Concrete("Concrete_Wall_A", t.photoWallA, "Wall_A", t.board, t.detail, t.macroWall, new Color(0.95f, 0.95f, 0.93f), 2.0f, 1.0f),
-                Concrete("Concrete_Wall_B", t.photoWallB, "Wall_B", t.board, t.detail, t.macroWall, new Color(0.82f, 0.84f, 0.82f), 2.25f, 0.9f),
-                Concrete("Concrete_Wall_C", t.photoWallC, "Wall_C", t.board, t.detail, t.macroWall, new Color(1.0f, 0.97f, 0.92f), 1.8f, 1.1f),
-            };
+                walls.Add(Concrete(WallName("A", v), t.photoWallA, "Wall_A", t.board, t.detail, t.macroWall, Shade(new Color(0.95f, 0.95f, 0.93f), v), 2.0f, 1.0f, v));
+                walls.Add(Concrete(WallName("B", v), t.photoWallB, "Wall_B", t.board, t.detail, t.macroWall, Shade(new Color(0.82f, 0.84f, 0.82f), v), 2.25f, 0.9f, v));
+                walls.Add(Concrete(WallName("C", v), t.photoWallC, "Wall_C", t.board, t.detail, t.macroWall, Shade(new Color(1.0f, 0.97f, 0.92f), v), 1.8f, 1.1f, v));
+            }
+            s.concreteWall = walls.ToArray();
             s.concreteFloor = Concrete("Concrete_Floor", t.photoFloor, "Floor", t.floor, t.detail, t.macroFloor, new Color(0.9f, 0.9f, 0.88f), 2.0f, 1.0f);
             s.concreteDark = Concrete("Concrete_Dark", t.photoDark, "Dark", t.board, t.detail, t.macroWall, new Color(0.55f, 0.57f, 0.55f), 2.6f, 0.9f);
 
@@ -68,6 +76,26 @@ namespace UrbanJump.EditorTools
 
             s.cable = Lit("Cable", new Color(0.03f, 0.03f, 0.03f), 0f, 0.35f);
             Finish(s.cable);
+
+            // ---- Utility pole parts
+            s.poleWood = Lit("Pole_Wood", Color.white, 0f, 0.5f);
+            if (t.poleWood != null)
+            {
+                ApplySet(s.poleWood, t.poleWood, 1f);
+                Triplanar(s.poleWood, 1.5f);
+            }
+            else s.poleWood.SetColor("_BaseColor", new Color(0.17f, 0.15f, 0.13f));
+            Finish(s.poleWood);
+            s.ceramic = Lit("Insulator_Ceramic", new Color(0.24f, 0.13f, 0.08f), 0f, 0.86f);   // brown-glazed porcelain
+            Finish(s.ceramic);
+            s.galvanized = Lit("Metal_Galvanized", new Color(0.5f, 0.51f, 0.5f), 0.85f, 0.38f);
+            s.galvanized.SetTexture("_DetailMap", t.detail);
+            s.galvanized.SetTextureScale("_DetailMap", new Vector2(3f, 3f));
+            s.galvanized.SetFloat("_DetailAlbedoScale", 0.8f);
+            s.galvanized.SetFloat("_DetailNormalScale", 0.2f);
+            s.galvanized.SetFloat("_DetailSmoothnessScale", 1f);
+            Triplanar(s.galvanized, 1f);
+            Finish(s.galvanized);
 
             // ---- Glass & emissives
             s.windowGlass = Lit("Window_Glass", new Color(0.02f, 0.024f, 0.028f), 0f, 0.92f);
@@ -137,6 +165,12 @@ namespace UrbanJump.EditorTools
             // ---- Weathering decals (albedo only; normals untouched so the concrete detail shows through)
             s.grimeDecal = Decal("Decal_Grime", t.grime);
             s.dampDecal = Decal("Decal_Damp", t.damp);
+            if (t.patch != null)
+            {
+                s.patchDarkDecal = Decal("Decal_PatchDark", t.patch, new Color(0.2f, 0.2f, 0.185f, 0.55f));
+                s.patchLightDecal = Decal("Decal_PatchLight", t.patch, new Color(0.62f, 0.62f, 0.6f, 0.45f));
+            }
+            if (t.rustStreak != null) s.rustStreakDecal = Decal("Decal_RustStreak", t.rustStreak);
 
             AssetDatabase.SaveAssets();
             return s;
@@ -144,10 +178,37 @@ namespace UrbanJump.EditorTools
 
         // ================================================================== Builders
 
+        /// <summary>Names of the nine wall concrete materials (variants A/B/C x three shades).</summary>
+        public static string WallName(string variant, int shade) => "Concrete_Wall_" + variant + (shade == 0 ? "" : "_" + (shade + 1));
+
+        public static string[] WallNames
+        {
+            get
+            {
+                var n = new List<string>();
+                for (int v = 0; v < 3; v++)
+                    foreach (var k in new[] { "A", "B", "C" }) n.Add(WallName(k, v));
+                return n.ToArray();
+            }
+        }
+
+        /// <summary>Shade 0 as given; 1 darker and warmer; 2 lighter and cooler.</summary>
+        static Color Shade(Color c, int shade)
+        {
+            if (shade == 1) return new Color(c.r * 0.88f, c.g * 0.865f, c.b * 0.83f, c.a);
+            if (shade == 2) return new Color(c.r * 1.04f, c.g * 1.06f, c.b * 1.08f, c.a);
+            return c;
+        }
+
         static Material Concrete(string name, ProceduralTextures.ConcreteSet photo, string photoName,
-            ProceduralTextures.ConcreteSet set, Texture2D detail, Texture2D macro, Color tint, float metersPerTile, float normalScale)
+            ProceduralTextures.ConcreteSet set, Texture2D detail, Texture2D macro, Color tint, float metersPerTile, float normalScale, int shade = 0)
         {
             var m = Lit(name, tint, 0f, 0.5f);
+            // Shift the stain layer per shade (and the base map, where the shader applies it) so
+            // blocks next to each other don't share one continuous pattern.
+            Vector2 shift = new Vector2(0.37f, 0.61f) * shade;
+            m.SetTextureOffset("_DetailMap", shift);
+            m.SetTextureOffset("_BaseColorMap", shift * 0.5f);
             if (photo != null && macro != null)
             {
                 // Photo scan at its real size, with large stains laid over it at a much bigger,
@@ -158,6 +219,7 @@ namespace UrbanJump.EditorTools
                 float k = metersPerTile / macroMeters;
                 m.SetTexture("_DetailMap", macro);
                 m.SetTextureScale("_DetailMap", new Vector2(k, k));
+                m.SetTextureOffset("_DetailMap", shift);
                 m.SetFloat("_DetailAlbedoScale", 1.1f);
                 m.SetFloat("_DetailNormalScale", 0f);
                 m.SetFloat("_DetailSmoothnessScale", 1f);
@@ -218,14 +280,16 @@ namespace UrbanJump.EditorTools
             return m;
         }
 
-        static Material Decal(string name, Texture2D tex)
+        static Material Decal(string name, Texture2D tex) => Decal(name, tex, Color.white);
+
+        static Material Decal(string name, Texture2D tex, Color tint)
         {
             Shader sh = Shader.Find("HDRP/Decal");
             if (sh == null) throw new InvalidOperationException("Shader 'HDRP/Decal' not found.");
             var m = GetOrCreate(name, sh);
             m.enableInstancing = true;
             m.SetTexture("_BaseColorMap", tex);
-            m.SetColor("_BaseColor", Color.white);
+            m.SetColor("_BaseColor", tint);
             m.SetFloat("_AffectAlbedo", 1f);
             m.SetFloat("_AffectNormal", 0f);
             m.SetFloat("_AffectAO", 0f);

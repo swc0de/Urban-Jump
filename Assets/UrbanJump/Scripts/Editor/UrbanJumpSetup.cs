@@ -76,6 +76,10 @@ namespace UrbanJump.EditorTools
                 tex.macroWall = ProceduralTextures.MacroVariation(true);
                 tex.macroFloor = ProceduralTextures.MacroVariation(false);
                 tex.facade = ProceduralTextures.Facade();
+                EditorUtility.DisplayProgressBar("Urban Jump", "Patches, rust, pole timber", 0.7f);
+                tex.patch = ProceduralTextures.PatchDecal();
+                tex.rustStreak = ProceduralTextures.RustStreakDecal();
+                tex.poleWood = ProceduralTextures.PoleWood();
                 EditorUtility.DisplayProgressBar("Urban Jump", "Fog noise", 0.7f);
                 ProceduralTextures.FogNoise3D();
                 EditorUtility.DisplayProgressBar("Urban Jump", "Materials", 0.8f);
@@ -382,7 +386,7 @@ namespace UrbanJump.EditorTools
 
         static void AssignMaterials(LevelBuilder lb)
         {
-            lb.concreteWall = new[] { MaterialFactory.Load("Concrete_Wall_A"), MaterialFactory.Load("Concrete_Wall_B"), MaterialFactory.Load("Concrete_Wall_C") };
+            lb.concreteWall = System.Array.ConvertAll(MaterialFactory.WallNames, MaterialFactory.Load);
             lb.concreteFloor = MaterialFactory.Load("Concrete_Floor");
             lb.concreteDark = MaterialFactory.Load("Concrete_Dark");
             lb.metalRust = MaterialFactory.Load("Metal_Rust");
@@ -396,6 +400,12 @@ namespace UrbanJump.EditorTools
             lb.cable = MaterialFactory.Load("Cable");
             lb.grimeDecal = MaterialFactory.Load("Decal_Grime");
             lb.dampDecal = MaterialFactory.Load("Decal_Damp");
+            lb.patchDarkDecal = MaterialFactory.Load("Decal_PatchDark");
+            lb.patchLightDecal = MaterialFactory.Load("Decal_PatchLight");
+            lb.rustStreakDecal = MaterialFactory.Load("Decal_RustStreak");
+            lb.poleWood = MaterialFactory.Load("Pole_Wood");
+            lb.ceramic = MaterialFactory.Load("Insulator_Ceramic");
+            lb.galvanized = MaterialFactory.Load("Metal_Galvanized");
         }
 
         /// <summary>Builds the geometry and stores every generated mesh inside one asset per scene.</summary>

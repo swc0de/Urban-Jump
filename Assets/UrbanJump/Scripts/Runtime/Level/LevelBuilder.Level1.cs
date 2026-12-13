@@ -55,14 +55,14 @@ namespace UrbanJump
             BoxMM("SlideBeamPierL", new Vector3(-14f, 30f, 11.4f), new Vector3(-13.2f, 32.05f, 12.6f), Surf.Solid, null, false);
             BoxMM("SlideBeamPierR", new Vector3(13.2f, 30f, 11.4f), new Vector3(14f, 32.05f, 12.6f), Surf.Solid, null, false);
 
-            // Rooftop clutter: plant boxes and vents (collide, no parkour).
-            BoxMM("Vent_A", new Vector3(8f, 30f, -7f), new Vector3(11.5f, 31.4f, -4f), Surf.Solid, concreteDark, false);
-            BoxMM("Vent_B", new Vector3(-11.5f, 30f, 4f), new Vector3(-8.5f, 31.8f, 7.5f), Surf.Solid, concreteDark, false);
+            // Rooftop plant: air-handling units (collide, no parkour).
+            RoofUnit("Vent_A", new Vector3(8f, 30f, -7f), new Vector3(11.5f, 31.4f, -4f));
+            RoofUnit("Vent_B", new Vector3(-11.5f, 30f, 4f), new Vector3(-8.5f, 31.8f, 7.5f));
             BoxMM("Plinth", new Vector3(7f, 30f, 18f), new Vector3(12f, 30.6f, 24f), Surf.Floor, null, false);
 
-            Railing(new Vector3(-13.9f, 30f, -12f), new Vector3(-13.9f, 30f, 28f));
-            Railing(new Vector3(13.9f, 30f, -12f), new Vector3(13.9f, 30f, 28f));
-            Railing(new Vector3(-14f, 30f, -11.9f), new Vector3(14f, 30f, -11.9f));
+            Railing(new Vector3(-13.9f, 30f, -12f), new Vector3(-13.9f, 30f, 28f), 1.05f, Vector3.left);
+            Railing(new Vector3(13.9f, 30f, -12f), new Vector3(13.9f, 30f, 28f), 1.05f, Vector3.right);
+            Railing(new Vector3(-14f, 30f, -11.9f), new Vector3(14f, 30f, -11.9f), 1.05f, Vector3.back);
 
             // Sodium lamp post near the start.
             var post = Batch("Poles", metalRust);
@@ -71,14 +71,26 @@ namespace UrbanJump
             EmissiveBox("SodiumLamps", new Vector3(-8.8f, 36.25f, 20f), new Vector3(0.5f, 0.16f, 0.3f), sodiumLamp, Quaternion.identity);
             AddLight("PlazaLamp", LightType.Point, new Vector3(-8.8f, 36.0f, 20f), Quaternion.identity, SodiumColor, 9000f, 18f);
 
-            // Utility poles along the left edge with sagging cables reaching to the corridor wall.
+            // Utility poles along the left edge: three conductors on insulators, a lower pair of
+            // thicker telecom lines, a transformer on the middle pole, a guy wire on the end pole,
+            // and the run terminating on anchors on the corridor wall.
             var p0 = UtilityPole(new Vector3(-12.6f, 30f, -6f), 8.5f, 90f);
-            var p1 = UtilityPole(new Vector3(-12.6f, 30f, 9f), 8.5f, 90f);
+            var p1 = UtilityPole(new Vector3(-12.6f, 30f, 9f), 8.5f, 90f, true);
             var p2 = UtilityPole(new Vector3(-12.6f, 30f, 24f), 8.5f, 90f);
-            Cable(p0[0], p1[0], 0.9f); Cable(p0[1], p1[1], 1.0f);
-            Cable(p1[0], p2[0], 0.9f); Cable(p1[1], p2[1], 1.1f);
-            Cable(p2[0], new Vector3(3.9f, 41f, 38f), 1.8f);
-            Cable(p2[1], new Vector3(3.9f, 40.3f, 44f), 2.2f);
+            var span = new[] { p0, p1, p2 };
+            for (int i = 0; i < 2; i++)
+            {
+                Cable(span[i][0], span[i + 1][0], Rand(0.8f, 1.0f));
+                Cable(span[i][1], span[i + 1][1], Rand(0.9f, 1.15f));
+                Cable(span[i][2], span[i + 1][2], Rand(0.75f, 0.95f));
+                Cable(span[i][3], span[i + 1][3], Rand(1.2f, 1.5f), 0.026f);
+                Cable(span[i][4], span[i + 1][4], Rand(1.3f, 1.6f), 0.022f);
+            }
+            GuyWire(p0[2] - Vector3.up * 0.4f, new Vector3(-12.6f, 30f, -9.8f));
+            Cable(p2[0], CableAnchor(new Vector3(4f, 40.8f, 38f), Vector3.left), 1.8f);
+            Cable(p2[1], CableAnchor(new Vector3(4f, 40.1f, 44f), Vector3.left), 2.2f);
+            Cable(p2[2], CableAnchor(new Vector3(4f, 41.4f, 41f), Vector3.left), 1.6f);
+            Cable(p2[3], CableAnchor(new Vector3(4f, 38.6f, 36.5f), Vector3.left), 2.4f, 0.026f);
 
             // Step block across the first gap (+1 m), leading to the ledge.
             BoxMM("StepBlock", new Vector3(-2f, 0f, 32f), new Vector3(6f, 31f, 40f), Surf.Floor, null, true, 0f);
@@ -111,7 +123,7 @@ namespace UrbanJump
             // Landing balcony after the forced wall-run (gap z 72 .. 82), with a pier down to the street.
             BoxMM("Balcony", new Vector3(-0.5f, 31.7f, 82f), new Vector3(7f, 32.5f, 94f), Surf.Floor, concreteFloor, false); // runs right up to the gate
             BoxMM("BalconyPier", new Vector3(0.5f, 0f, 84f), new Vector3(6f, 31.7f, 93f), Surf.Solid, null, true, 0f);
-            Railing(new Vector3(-0.4f, 32.5f, 82.5f), new Vector3(-0.4f, 32.5f, 93.5f));
+            Railing(new Vector3(-0.4f, 32.5f, 82.5f), new Vector3(-0.4f, 32.5f, 93.5f), 1.05f, Vector3.left);
         }
 
         // ================================================================== 3. Gateway courtyard
@@ -182,9 +194,10 @@ namespace UrbanJump
             {
                 float z = 101f + i * 14f;
                 // High enough that the sagging cables clear the 37 m fins.
-                var pole = UtilityPole(new Vector3(-12.5f, floorY, z), 12.5f, 90f);
-                Cable(pole[0], new Vector3(21.9f, 40.2f, z + 4f), 1.1f);
-                Cable(pole[1], new Vector3(21.9f, 39.8f, z - 2f), 1.3f);
+                var pole = UtilityPole(new Vector3(-12.5f, floorY, z), 12.5f, 90f, i == 1);
+                Cable(pole[0], CableAnchor(new Vector3(22f, 39.3f, z + 4f), Vector3.left), 1.1f);
+                Cable(pole[1], CableAnchor(new Vector3(22f, 38.9f, z - 2f), Vector3.left), 1.2f);
+                Cable(pole[2], CableAnchor(new Vector3(22f, 39.5f, z + 1f), Vector3.left), 1.0f);
             }
 
             AddLight("CourtyardSodium", LightType.Point, new Vector3(4f, 38.4f, 145.4f), Quaternion.identity, SodiumColor, 9000f, 22f);
