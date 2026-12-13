@@ -28,6 +28,8 @@ namespace UrbanJump.EditorTools
         public class Textures
         {
             public ProceduralTextures.ConcreteSet board, floor, rust;
+            /// <summary>Optional CC0 photo sets (see PhotoTextures); null = use the procedural set above.</summary>
+            public ProceduralTextures.ConcreteSet photoWallA, photoWallB, photoWallC, photoDark, photoFloor, photoRust;
             public Texture2D detail, grime, damp, cityWindows, rain;
         }
 
@@ -37,23 +39,26 @@ namespace UrbanJump.EditorTools
             var s = new Set();
 
             // ---- Concrete: three wall variants differing in tone, board spacing and roughness.
+            // With photo textures each variant is a different scan, tiled at its real-world size.
             s.concreteWall = new[]
             {
-                Concrete("Concrete_Wall_A", t.board, t.detail, new Color(0.95f, 0.95f, 0.93f), 2.0f, 1.0f),
-                Concrete("Concrete_Wall_B", t.board, t.detail, new Color(0.82f, 0.84f, 0.82f), 2.25f, 0.9f),
-                Concrete("Concrete_Wall_C", t.board, t.detail, new Color(1.0f, 0.97f, 0.92f), 1.8f, 1.1f),
+                Concrete("Concrete_Wall_A", t.photoWallA, "Wall_A", t.board, t.detail, new Color(0.95f, 0.95f, 0.93f), 2.0f, 1.0f),
+                Concrete("Concrete_Wall_B", t.photoWallB, "Wall_B", t.board, t.detail, new Color(0.82f, 0.84f, 0.82f), 2.25f, 0.9f),
+                Concrete("Concrete_Wall_C", t.photoWallC, "Wall_C", t.board, t.detail, new Color(1.0f, 0.97f, 0.92f), 1.8f, 1.1f),
             };
-            s.concreteFloor = Concrete("Concrete_Floor", t.floor, t.detail, new Color(0.9f, 0.9f, 0.88f), 2.0f, 1.0f);
-            s.concreteDark = Concrete("Concrete_Dark", t.board, t.detail, new Color(0.55f, 0.57f, 0.55f), 2.6f, 0.9f);
+            s.concreteFloor = Concrete("Concrete_Floor", t.photoFloor, "Floor", t.floor, t.detail, new Color(0.9f, 0.9f, 0.88f), 2.0f, 1.0f);
+            s.concreteDark = Concrete("Concrete_Dark", t.photoDark, "Dark", t.board, t.detail, new Color(0.55f, 0.57f, 0.55f), 2.6f, 0.9f);
 
             // ---- Metal
+            var rust = t.photoRust ?? t.rust;
+            bool photoRust = t.photoRust != null;
             s.metalRust = Lit("Metal_Rust", new Color(1f, 1f, 1f), 0.5f, 0.3f);
-            ApplySet(s.metalRust, t.rust, 1.2f);
-            Triplanar(s.metalRust, 1.5f);
+            ApplySet(s.metalRust, rust, photoRust ? 1f : 1.2f);
+            Triplanar(s.metalRust, photoRust ? PhotoTextures.MetersPerTile("Rust") * 0.75f : 1.5f);
             Finish(s.metalRust);
 
             s.fanMetal = Lit("Metal_Fan", new Color(0.55f, 0.55f, 0.53f), 0.5f, 0.3f);
-            ApplySet(s.fanMetal, t.rust, 0.8f);
+            ApplySet(s.fanMetal, rust, 0.8f);
             Triplanar(s.fanMetal, 3f);
             Finish(s.fanMetal);
 
@@ -117,8 +122,15 @@ namespace UrbanJump.EditorTools
 
         // ================================================================== Builders
 
-        static Material Concrete(string name, ProceduralTextures.ConcreteSet set, Texture2D detail, Color tint, float metersPerTile, float normalScale)
+        static Material Concrete(string name, ProceduralTextures.ConcreteSet photo, string photoName,
+            ProceduralTextures.ConcreteSet set, Texture2D detail, Color tint, float metersPerTile, float normalScale)
         {
+            if (photo != null)
+            {
+                set = photo;
+                metersPerTile = PhotoTextures.MetersPerTile(photoName);
+                normalScale = 1f;   // scanned normals are already at their real strength
+            }
             var m = Lit(name, tint, 0f, 0.5f);
             ApplySet(m, set, normalScale);
             m.SetTexture("_DetailMap", detail);

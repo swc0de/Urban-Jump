@@ -65,6 +65,13 @@ namespace UrbanJump.EditorTools
                 tex.rust = ProceduralTextures.RustMetal();
                 tex.cityWindows = ProceduralTextures.CityWindows();
                 tex.rain = ProceduralTextures.RainStreak();
+                EditorUtility.DisplayProgressBar("Urban Jump", "Photo textures (CC0)", 0.6f);
+                tex.photoWallA = PhotoTextures.Load("Wall_A");
+                tex.photoWallB = PhotoTextures.Load("Wall_B");
+                tex.photoWallC = PhotoTextures.Load("Wall_C");
+                tex.photoDark = PhotoTextures.Load("Dark");
+                tex.photoFloor = PhotoTextures.Load("Floor");
+                tex.photoRust = PhotoTextures.Load("Rust");
                 EditorUtility.DisplayProgressBar("Urban Jump", "Fog noise", 0.7f);
                 ProceduralTextures.FogNoise3D();
                 EditorUtility.DisplayProgressBar("Urban Jump", "Materials", 0.8f);
