@@ -11,6 +11,7 @@ namespace UrbanJump
     /// 1 at the exit). It drives:
     ///   - the night Volume's weight (the storm volume stays at weight 1 underneath; night has higher
     ///     priority, so weight t lerps every overridden parameter: sky, fog, grade, exposure...)
+    ///   - rain and lightning outside the tunnel (both ends: the storm carries on into the night)
     ///   - the single directional light: diffuse overcast daylight to a pale moon (rotation,
     ///     colour and intensity; the swap is hidden while you're inside the tunnel).
     ///
@@ -105,10 +106,19 @@ namespace UrbanJump
                 keyLight.color = Color.Lerp(dayColor, nightColor, t);
                 // Interpolate intensity in log space so the fade is perceptually even across 3 orders of magnitude.
                 float li = Mathf.Lerp(Mathf.Log(Mathf.Max(0.001f, dayIntensity)), Mathf.Log(Mathf.Max(0.001f, nightIntensity)), t);
-                keyLight.intensity = Mathf.Exp(li) * LightningFactor(1f - t);
+                // The storm carries on after the tunnel: lightning everywhere except inside it.
+                keyLight.intensity = Mathf.Exp(li) * LightningFactor(OutsideWeight(raw));
             }
 
-            UpdateRain(Application.isPlaying && !brightMode && raw < 0f);
+            // Rain before and after the tunnel (it would fall through the roof inside).
+            UpdateRain(Application.isPlaying && !brightMode && (raw < 0f || raw > 1.02f));
+        }
+
+        /// <summary>1 outside the tunnel (before or after it), fading to 0 just inside each end.</summary>
+        static float OutsideWeight(float raw)
+        {
+            if (raw <= 0f || raw >= 1f) return 1f;
+            return Mathf.Clamp01(1f - Mathf.Min(raw, 1f - raw) * 8f);
         }
 
         /// <summary>Key light multiplier from lightning; 1 when no flash is happening.</summary>

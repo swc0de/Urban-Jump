@@ -91,17 +91,19 @@ namespace UrbanJump.EditorTools
             Param(env, "skyAmbientMode", "Dynamic");
 
             var sky = Add(p, "GradientSky");
-            Param(sky, "top", new Color(0.035f, 0.035f, 0.04f));      // neutral: no colour cast at night
-            Param(sky, "middle", new Color(0.13f, 0.13f, 0.135f));    // faint city glow at the horizon
-            Param(sky, "bottom", new Color(0.05f, 0.05f, 0.05f));
-            Param(sky, "gradientDiffusion", 1f);
+            // Overcast storm night: a flat grey ceiling of cloud lit from below by the city, not a
+            // black sky. The storm's volumetric clouds carry on above (no override here).
+            Param(sky, "top", new Color(0.075f, 0.075f, 0.078f));
+            Param(sky, "middle", new Color(0.12f, 0.12f, 0.122f));    // city glow under the cloud base
+            Param(sky, "bottom", new Color(0.085f, 0.085f, 0.085f));
+            Param(sky, "gradientDiffusion", 1.6f);
             Param(sky, "exposure", 4.5f);                             // strong fill: faces away from the moon still read as grey concrete
 
             var fog = Add(p, "Fog");
             Param(fog, "enabled", true);
             Param(fog, "colorMode", "SkyColor");
             Param(fog, "tint", new Color(0.92f, 0.93f, 0.95f));
-            Param(fog, "meanFreePath", 75f);
+            Param(fog, "meanFreePath", 70f);                               // rain haze
             Param(fog, "baseHeight", 23f);                                 // the course sits just above the fog sea
             Param(fog, "maximumHeight", 55f);
             Param(fog, "enableVolumetricFog", true);

@@ -190,7 +190,7 @@ an optimised run is 30–40 s.
 | 1 | Storm-lit rooftop plaza | Vault wall, slide beam (1.3 m clearance), gap to a step block |
 | 2 | Ledge corridor | Narrow ledge along a 62 m wall with concrete "beaks" overhead. The ledge ends in a forced right-side wall-run toward the lit arched gate |
 | 3 | Gateway courtyard | Balcony, then the sodium-lit arched grille gate, a drop, and three mantle tiers with window grids |
-| 4 | Transition tunnel | A sloped middle section that rewards sliding. The storm volume and daylight blend into night; the rain stops at the entrance (`ZoneBlender`) |
+| 4 | Transition tunnel | A sloped middle section that rewards sliding. The storm volume and daylight blend into night; the rain stops inside and starts again at the exit (`ZoneBlender`) |
 | 5 | Night void | Tilted pillars over a fog sea, a forced wall-run on the giant wall, and the rotating fan whose airflow lifts you |
 | 6 | Finish | A monolith under a single cold floodlight |
 
@@ -256,14 +256,15 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
     the camera adjusts to within about a second of entering. Under the low 4 m ceilings at the
     entrance and exit the lamps are downward spots (a point light there burns the ceiling white),
     the two nearest the exit are dimmer, and the tunnel has its own gentle bloom.
-  - **Night**: a dark gradient sky with faint horizon glow, a 10-lux moon behind the player,
-    exposure pinned at EV 0.5, a cold floodlight and a local fog sea.
+  - **Night**: the storm carries on: an overcast grey sky lit from below by the city, the
+    storm's volumetric clouds, rain and lightning again after the tunnel, a 13-lux moon behind
+    the player, exposure pinned at EV 0.5, a cold floodlight and a local fog sea.
   - **Lamps and city windows** use HDRP's emissive *exposure weight 0*, so they glow at the same
     on-screen brightness in every zone instead of vanishing by day or blowing out at night.
 - **Post-processing** (`VolumeProfileFactory.cs`):
   - ACES tonemapping;
   - a very light teal/olive grade (lift/gamma) and -25 saturation (-35 at night);
-  - bloom, vignette 0.38 (storm) / 0.45 (night), film grain and slight chromatic aberration;
+  - bloom, vignette 0.38 (storm) / 0.36 (night), film grain and slight chromatic aberration;
   - motion blur, with camera-rotation clamping so fast flicks stay readable;
   - 0.12 barrel lens distortion;
   - depth of field off.
