@@ -81,7 +81,7 @@ Assets/UrbanJump/Scripts/
               DebugOverlay, GameBootstrap
     Level/    LevelBuilder (+ .TestCourse, .Level1), ZoneBlender, RotatingFan
     Audio/    ProceduralAudio (synthesised clips), GameAudio
-Assets/UrbanJump/Audio/   CC0 recordings: footsteps, breaths, fan; checkpoint boop (CREDITS.md)
+Assets/UrbanJump/Audio/   CC0 recordings (movement, ambience, thunder, fan) + checkpoint boop (CREDITS.md)
     Util/     Spring, MeshBuilder, GameLayers, HdrpBridge
   Editor/     UrbanJumpSetup (menu), ProceduralTextures, MaterialFactory, VolumeProfileFactory
 ```
@@ -261,35 +261,36 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
 
 ## 7. Audio
 
-`GameAudio` (on the `Game` object) plays everything from game events. Two kinds of sound:
+`GameAudio` (on the `Game` object) plays everything from game events. Nearly every sound is a
+**real CC0 recording** (public domain, free to use and share) in `Assets/UrbanJump/Audio`;
+sources and authors are listed in `Assets/UrbanJump/Audio/CREDITS.md`.
 
-**Real recordings** in `Assets/UrbanJump/Audio`, all **CC0** (public domain, free to use and
-share). Sources and authors are in `Assets/UrbanJump/Audio/CREDITS.md`.
-
-- **Footsteps**: 8 trainer-on-stone steps (xkeril), timed to the bottom of the head-bob so sound
-  and camera agree. No step plays twice in a row and each gets a slight random pitch. Wall-runs
-  play them quicker and lighter.
-- **Climbing breath**: a hard inhale-exhale (josephjcox) when you mantle up a ledge (not on
-  vaults), at most once every 1.2 s (`breathCooldown`).
-- **Fan**: a large industrial ventilation fan (kyles), looped and played as a 3D sound at the
-  giant fan, pitched down (`fanPitch`, 0.85) to sound bigger.
-
-**Synthesised in code** (`Runtime/Audio/ProceduralAudio.cs`):
-
-- **Jump** whoosh, **landing** thud that grows with impact speed (deeper on a hard landing, a
-  scrape on a roll), hands slapping onto ledges, wall kicks.
-- **Slide** scrape whose volume and pitch follow the slide speed.
-- **Wind** that rises in volume and pitch with your speed: the main sense-of-speed cue.
-- **Rain** while it rains, **thunder** 0.3–3 s after each lightning flash.
-- **Checkpoint**: a soft, low "boop" that drops from 240 to 150 Hz (`Audio/Checkpoint.ogg`).
-- Finish and new-PB chimes.
+- **Footsteps**: 8 trainer-on-stone steps, timed to the bottom of the head-bob so sound and
+  camera agree. No step plays twice in a row and each gets a slight random pitch.
+- **Wall-run**: a patter loop that fades in while you run along a wall and speeds up with you.
+- **Jumps**: a jacket whoosh (4 variants), plus a push-off footstep.
+- **Landings**: both feet a few milliseconds apart plus a thud on concrete that gets louder and
+  deeper the harder you land; a roll adds a skid.
+- **Ledges**: hands planting on a concrete edge and the pull-up, a hard breath on climbs (not on
+  vaults, at most once every 1.2 s: `breathCooldown`), and a footstep as you arrive on top.
+- **Slide**: a shoe skid as it starts, then a scrape loop (built from slices of the same skid)
+  whose volume and pitch follow the slide speed.
+- **Wind**: a strong-wind loop that rises in volume and pitch with your speed: the main
+  sense-of-speed cue.
+- **Rain** while it rains (fades out in the tunnel), and one of 3 real **thunder** strikes
+  0.3–3 s after each lightning flash.
+- **Fan**: a large industrial ventilation fan, looped, as a 3D sound at the giant fan, pitched
+  down (`fanPitch`, 0.85) to sound bigger.
+- **Checkpoint**: a soft, low synthesised "boop" (`Audio/Checkpoint.ogg`). The finish and
+  new-PB chimes are synthesised too (`Runtime/Audio/ProceduralAudio.cs`).
 
 "Urban Jump > Build Everything" plugs the recordings into `GameAudio`. If any are missing it
-warns in the Console and uses a synthesised version instead.
+warns in the Console and uses a synthesised version instead, so the game is never silent.
 
-**To swap in your own sounds**: replace the `.ogg`/`.wav` files in those folders (keep the folder
-names; any number of footsteps or breaths works), then run Build Everything again. Volumes are
-on the `GameAudio` component: master, footsteps, wind, rain, thunder, fan, breath and checkpoint.
+**To swap in your own sounds**: replace the `.ogg`/`.wav` files (keep the folder and file
+names; any number of footsteps, breaths, jumps or thunder strikes works), then run Build
+Everything again. Volumes are on the `GameAudio` component: master, footsteps, movement, wind,
+rain, thunder, fan, breath and checkpoint.
 
 ## 8. Speedrun systems
 

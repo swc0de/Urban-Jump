@@ -421,23 +421,57 @@ namespace UrbanJump.EditorTools
         /// </summary>
         static void AssignRecordedAudio(GameAudio audio)
         {
+            // Long ambience and thunder stay compressed in memory (they'd be tens of MB as raw PCM);
+            // short one-shots keep Unity's default (decompressed, for zero-latency playback).
+            foreach (string folder in new[] { AudioFolder + "/Ambience", AudioFolder + "/Thunder" })
+                if (AssetDatabase.IsValidFolder(folder))
+                    foreach (var guid in AssetDatabase.FindAssets("t:AudioClip", new[] { folder }))
+                        KeepCompressed(AssetDatabase.GUIDToAssetPath(guid));
+            KeepCompressed(AudioFolder + "/FanLoop.ogg");
+
             audio.footstepClips = LoadClips(AudioFolder + "/Footsteps");
             audio.breathClips = LoadClips(AudioFolder + "/Breath");
             audio.checkpointClip = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioFolder + "/Checkpoint.ogg");
             audio.fanLoop = AssetDatabase.LoadAssetAtPath<AudioClip>(AudioFolder + "/FanLoop.ogg");
-            if (audio.footstepClips.Length == 0 || audio.breathClips.Length == 0 || audio.checkpointClip == null || audio.fanLoop == null)
+            audio.jumpClips = LoadClips(AudioFolder + "/Movement", "Jump_");
+            audio.landThud = LoadClip("Movement/LandThud.ogg");
+            audio.ledgeGrab = LoadClip("Movement/LedgeGrab.ogg");
+            audio.slideStart = LoadClip("Movement/SlideStart.ogg");
+            audio.slideLoop = LoadClip("Movement/SlideLoop.ogg");
+            audio.wallRunLoop = LoadClip("Movement/WallRunLoop.ogg");
+            audio.windLoop = LoadClip("Ambience/WindLoop.ogg");
+            audio.rainLoop = LoadClip("Ambience/RainLoop.ogg");
+            audio.thunderClips = LoadClips(AudioFolder + "/Thunder");
+            if (audio.footstepClips.Length == 0 || audio.breathClips.Length == 0 || audio.checkpointClip == null || audio.fanLoop == null
+                || audio.jumpClips.Length == 0 || audio.landThud == null || audio.ledgeGrab == null || audio.slideStart == null
+                || audio.slideLoop == null || audio.wallRunLoop == null || audio.windLoop == null || audio.rainLoop == null
+                || audio.thunderClips.Length == 0)
                 Debug.LogWarning("[UrbanJump] Some recorded sounds are missing from " + AudioFolder +
                                  " (copy that folder from the download). Synthesised sounds are used instead.");
         }
 
-        static AudioClip[] LoadClips(string folder)
+        static void KeepCompressed(string path)
+        {
+            if (!(AssetImporter.GetAtPath(path) is AudioImporter importer)) return;
+            var settings = importer.defaultSampleSettings;
+            if (settings.loadType == AudioClipLoadType.CompressedInMemory && importer.loadInBackground) return;
+            settings.loadType = AudioClipLoadType.CompressedInMemory;
+            importer.defaultSampleSettings = settings;
+            importer.loadInBackground = true;
+            importer.SaveAndReimport();
+        }
+
+        static AudioClip LoadClip(string relativePath) => AssetDatabase.LoadAssetAtPath<AudioClip>(AudioFolder + "/" + relativePath);
+
+        /// <summary>Every clip in <paramref name="folder"/> (optionally only names starting with <paramref name="prefix"/>), sorted by name.</summary>
+        static AudioClip[] LoadClips(string folder, string prefix = null)
         {
             var clips = new List<AudioClip>();
             if (!AssetDatabase.IsValidFolder(folder)) return clips.ToArray();
             foreach (var guid in AssetDatabase.FindAssets("t:AudioClip", new[] { folder }))
             {
                 var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(guid));
-                if (clip != null) clips.Add(clip);
+                if (clip != null && (prefix == null || clip.name.StartsWith(prefix))) clips.Add(clip);
             }
             clips.Sort((x, y) => string.CompareOrdinal(x.name, y.name));
             return clips.ToArray();
