@@ -52,8 +52,8 @@ namespace UrbanJump
         [Tooltip("Behind and to the left of the run, so the faces of pillars and the giant wall you're heading toward are lit.")]
         public Vector3 nightEuler = new Vector3(35f, 30f, 0f);
         public Color nightColor = new Color(0.88f, 0.9f, 0.95f);
-        [Tooltip("Lux. Stylised: far brighter than a real moon so the course reads (night exposure is EV 1).")]
-        public float nightIntensity = 10f;
+        [Tooltip("Lux. Stylised: far brighter than a real moon so the course reads (night exposure is EV 0.5).")]
+        public float nightIntensity = 13f;
 
         [Header("Test lighting (F3)")]
         [Tooltip("Clear blue-sky daylight for testing movement. Toggle in play with F3.")]

@@ -95,7 +95,7 @@ namespace UrbanJump.EditorTools
             Param(sky, "middle", new Color(0.13f, 0.13f, 0.135f));    // faint city glow at the horizon
             Param(sky, "bottom", new Color(0.05f, 0.05f, 0.05f));
             Param(sky, "gradientDiffusion", 1f);
-            Param(sky, "exposure", 2.5f);                             // dim, but enough fill that shadows aren't pure black
+            Param(sky, "exposure", 4.5f);                             // strong fill: faces away from the moon still read as grey concrete
 
             var fog = Add(p, "Fog");
             Param(fog, "enabled", true);
@@ -112,15 +112,15 @@ namespace UrbanJump.EditorTools
 
             var exp = Add(p, "Exposure");
             Param(exp, "mode", "AutomaticHistogram");
-            Param(exp, "limitMin", 1f);         // pinned (min = max): no pumping when lamps enter the view
-            Param(exp, "limitMax", 1f);
+            Param(exp, "limitMin", 0.5f);       // pinned (min = max): no pumping when lamps enter the view
+            Param(exp, "limitMax", 0.5f);
             Param(exp, "compensation", 0f);
 
             Grade(p, night: true);
 
             var ao = Add(p, "ScreenSpaceAmbientOcclusion");
-            Param(ao, "intensity", 2.8f);
-            Param(ao, "radius", 3f);
+            Param(ao, "intensity", 1.4f);
+            Param(ao, "radius", 2f);
             Param(ao, "directLightingStrength", 0.4f);
         });
 
@@ -234,7 +234,7 @@ namespace UrbanJump.EditorTools
             Param(bloom, "highQualityFiltering", true);
 
             var vig = Add(p, "Vignette");
-            Param(vig, "intensity", night ? 0.45f : 0.38f);
+            Param(vig, "intensity", night ? 0.36f : 0.38f);
             Param(vig, "smoothness", 0.45f);
             Param(vig, "color", Color.black);
 

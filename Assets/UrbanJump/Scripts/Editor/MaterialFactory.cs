@@ -74,7 +74,7 @@ namespace UrbanJump.EditorTools
             Finish(s.windowGlass);
 
             // Lamp values are screen brightness, not nits (exposure weight 0): exposure ranges from
-            // EV 10.9 (storm) to EV 1 (night), and physical nits would be invisible in one and a
+            // EV 10.9 (storm) to EV 0.5 (night), and physical nits would be invisible in one and a
             // giant bloom in the other. Above the bloom threshold, so they glow everywhere.
             s.sodiumLamp = Emissive("Lamp_Sodium", new Color(1f, 0.55f, 0.2f), 5f);
             s.floodLamp = Emissive("Lamp_Flood", new Color(0.92f, 0.95f, 1f), 7f);

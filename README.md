@@ -257,7 +257,7 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
     entrance and exit the lamps are downward spots (a point light there burns the ceiling white),
     the two nearest the exit are dimmer, and the tunnel has its own gentle bloom.
   - **Night**: a dark gradient sky with faint horizon glow, a 10-lux moon behind the player,
-    exposure pinned at EV 1, a cold floodlight and a local fog sea.
+    exposure pinned at EV 0.5, a cold floodlight and a local fog sea.
   - **Lamps and city windows** use HDRP's emissive *exposure weight 0*, so they glow at the same
     on-screen brightness in every zone instead of vanishing by day or blowing out at night.
 - **Post-processing** (`VolumeProfileFactory.cs`):
