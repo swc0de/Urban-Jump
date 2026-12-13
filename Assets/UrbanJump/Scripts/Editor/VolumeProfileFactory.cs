@@ -61,8 +61,8 @@ namespace UrbanJump.EditorTools
             // automatic range in the tunnel. Raise Compensation if it looks too dark.
             var exp = Add(p, "Exposure");
             Param(exp, "mode", "AutomaticHistogram");
-            Param(exp, "limitMin", 11.5f);
-            Param(exp, "limitMax", 11.5f);
+            Param(exp, "limitMin", 10.9f);   // EV 10.9: about 1.5x brighter than the original 11.5
+            Param(exp, "limitMax", 10.9f);
             Param(exp, "compensation", 0f);
             Param(exp, "adaptationSpeedDarkToLight", 2.5f);
             Param(exp, "adaptationSpeedLightToDark", 1.2f);

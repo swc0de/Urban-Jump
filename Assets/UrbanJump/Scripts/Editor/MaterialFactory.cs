@@ -31,6 +31,10 @@ namespace UrbanJump.EditorTools
             /// <summary>Optional CC0 photo sets (see PhotoTextures); null = use the procedural set above.</summary>
             public ProceduralTextures.ConcreteSet photoWallA, photoWallB, photoWallC, photoDark, photoFloor, photoRust;
             public Texture2D detail, grime, damp, cityWindows, rain;
+            /// <summary>Large-scale stain/wetness detail maps that break up the photo textures' repeat.</summary>
+            public Texture2D macroWall, macroFloor;
+            /// <summary>Background tower facade (windows match cityWindows).</summary>
+            public ProceduralTextures.ConcreteSet facade;
         }
 
         public static Set CreateAll(Textures t)
@@ -42,12 +46,12 @@ namespace UrbanJump.EditorTools
             // With photo textures each variant is a different scan, tiled at its real-world size.
             s.concreteWall = new[]
             {
-                Concrete("Concrete_Wall_A", t.photoWallA, "Wall_A", t.board, t.detail, new Color(0.95f, 0.95f, 0.93f), 2.0f, 1.0f),
-                Concrete("Concrete_Wall_B", t.photoWallB, "Wall_B", t.board, t.detail, new Color(0.82f, 0.84f, 0.82f), 2.25f, 0.9f),
-                Concrete("Concrete_Wall_C", t.photoWallC, "Wall_C", t.board, t.detail, new Color(1.0f, 0.97f, 0.92f), 1.8f, 1.1f),
+                Concrete("Concrete_Wall_A", t.photoWallA, "Wall_A", t.board, t.detail, t.macroWall, new Color(0.95f, 0.95f, 0.93f), 2.0f, 1.0f),
+                Concrete("Concrete_Wall_B", t.photoWallB, "Wall_B", t.board, t.detail, t.macroWall, new Color(0.82f, 0.84f, 0.82f), 2.25f, 0.9f),
+                Concrete("Concrete_Wall_C", t.photoWallC, "Wall_C", t.board, t.detail, t.macroWall, new Color(1.0f, 0.97f, 0.92f), 1.8f, 1.1f),
             };
-            s.concreteFloor = Concrete("Concrete_Floor", t.photoFloor, "Floor", t.floor, t.detail, new Color(0.9f, 0.9f, 0.88f), 2.0f, 1.0f);
-            s.concreteDark = Concrete("Concrete_Dark", t.photoDark, "Dark", t.board, t.detail, new Color(0.55f, 0.57f, 0.55f), 2.6f, 0.9f);
+            s.concreteFloor = Concrete("Concrete_Floor", t.photoFloor, "Floor", t.floor, t.detail, t.macroFloor, new Color(0.9f, 0.9f, 0.88f), 2.0f, 1.0f);
+            s.concreteDark = Concrete("Concrete_Dark", t.photoDark, "Dark", t.board, t.detail, t.macroWall, new Color(0.55f, 0.57f, 0.55f), 2.6f, 0.9f);
 
             // ---- Metal
             var rust = t.photoRust ?? t.rust;
@@ -70,7 +74,7 @@ namespace UrbanJump.EditorTools
             Finish(s.windowGlass);
 
             // Lamp values are screen brightness, not nits (exposure weight 0): exposure ranges from
-            // EV 11.5 (storm) to EV 1 (night), and physical nits would be invisible in one and a
+            // EV 10.9 (storm) to EV 1 (night), and physical nits would be invisible in one and a
             // giant bloom in the other. Above the bloom threshold, so they glow everywhere.
             s.sodiumLamp = Emissive("Lamp_Sodium", new Color(1f, 0.55f, 0.2f), 5f);
             s.floodLamp = Emissive("Lamp_Flood", new Color(0.92f, 0.95f, 1f), 7f);
@@ -78,8 +82,26 @@ namespace UrbanJump.EditorTools
             s.tunnelLampWarm = Emissive("Lamp_TunnelWarm", new Color(1f, 0.6f, 0.28f), 1.8f);
             s.tunnelLampCold = Emissive("Lamp_TunnelCold", new Color(0.9f, 0.93f, 0.97f), 1.6f);
 
-            s.cityTower = Lit("City_Tower", new Color(0.32f, 0.33f, 0.33f), 0f, 0.2f);
-            s.cityTower.SetTexture("_BaseColorMap", t.board.albedo);
+            // Brutalist facade: slab bands, pilasters and recessed windows in the normal map; the
+            // lit windows (emissive) use the same 16 x 8 grid. Large stains break up the repeat.
+            s.cityTower = Lit("City_Tower", new Color(0.78f, 0.79f, 0.79f), 0f, 0.5f);
+            if (t.facade != null)
+            {
+                ApplySet(s.cityTower, t.facade, 1.3f);
+                if (t.macroWall != null)
+                {
+                    s.cityTower.SetTexture("_DetailMap", t.macroWall);
+                    s.cityTower.SetTextureScale("_DetailMap", new Vector2(0.37f, 0.37f));  // ~65 m stains
+                    s.cityTower.SetFloat("_DetailAlbedoScale", 1.2f);
+                    s.cityTower.SetFloat("_DetailNormalScale", 0f);
+                    s.cityTower.SetFloat("_DetailSmoothnessScale", 1f);
+                }
+            }
+            else
+            {
+                s.cityTower.SetColor("_BaseColor", new Color(0.32f, 0.33f, 0.33f));
+                s.cityTower.SetTexture("_BaseColorMap", t.board.albedo);
+            }
             s.cityTower.SetTexture("_EmissiveColorMap", t.cityWindows);
             s.cityTower.SetFloat("_UseEmissiveIntensity", 0f);
             s.cityTower.SetColor("_EmissiveColor", Color.white * 0.9f);       // screen brightness (see lamps)
@@ -123,15 +145,26 @@ namespace UrbanJump.EditorTools
         // ================================================================== Builders
 
         static Material Concrete(string name, ProceduralTextures.ConcreteSet photo, string photoName,
-            ProceduralTextures.ConcreteSet set, Texture2D detail, Color tint, float metersPerTile, float normalScale)
+            ProceduralTextures.ConcreteSet set, Texture2D detail, Texture2D macro, Color tint, float metersPerTile, float normalScale)
         {
-            if (photo != null)
-            {
-                set = photo;
-                metersPerTile = PhotoTextures.MetersPerTile(photoName);
-                normalScale = 1f;   // scanned normals are already at their real strength
-            }
             var m = Lit(name, tint, 0f, 0.5f);
+            if (photo != null && macro != null)
+            {
+                // Photo scan at its real size, with large stains laid over it at a much bigger,
+                // unrelated tiling (~11 m walls, ~9 m floors) so the short repeat doesn't show.
+                metersPerTile = PhotoTextures.MetersPerTile(photoName);
+                ApplySet(m, photo, 1f);   // scanned normals are already at their real strength
+                float macroMeters = photoName == "Floor" ? 9.1f : 11.3f;
+                float k = metersPerTile / macroMeters;
+                m.SetTexture("_DetailMap", macro);
+                m.SetTextureScale("_DetailMap", new Vector2(k, k));
+                m.SetFloat("_DetailAlbedoScale", 1.1f);
+                m.SetFloat("_DetailNormalScale", 0f);
+                m.SetFloat("_DetailSmoothnessScale", 1f);
+                Triplanar(m, metersPerTile);
+                Finish(m);
+                return m;
+            }
             ApplySet(m, set, normalScale);
             m.SetTexture("_DetailMap", detail);
             m.SetTextureScale("_DetailMap", new Vector2(6f, 6f));

@@ -72,6 +72,10 @@ namespace UrbanJump.EditorTools
                 tex.photoDark = PhotoTextures.Load("Dark");
                 tex.photoFloor = PhotoTextures.Load("Floor");
                 tex.photoRust = PhotoTextures.Load("Rust");
+                EditorUtility.DisplayProgressBar("Urban Jump", "Large-scale stains, city facades", 0.65f);
+                tex.macroWall = ProceduralTextures.MacroVariation(true);
+                tex.macroFloor = ProceduralTextures.MacroVariation(false);
+                tex.facade = ProceduralTextures.Facade();
                 EditorUtility.DisplayProgressBar("Urban Jump", "Fog noise", 0.7f);
                 ProceduralTextures.FogNoise3D();
                 EditorUtility.DisplayProgressBar("Urban Jump", "Materials", 0.8f);

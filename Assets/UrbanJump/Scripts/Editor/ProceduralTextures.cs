@@ -245,6 +245,99 @@ namespace UrbanJump.EditorTools
             return Save("City_Windows", size, size, c, TexKind.SRGB);
         }
 
+        /// <summary>
+        /// Brutalist tower facade for the background city: 24 m tile, 16 x 8 cells of 1.5 x 3 m,
+        /// matching <see cref="CityWindows"/> exactly so the lit windows sit in the recesses.
+        /// Floor-slab bands, paired pilasters, deep window recesses with glass, and rain stains
+        /// running down from every sill and slab.
+        /// </summary>
+        public static ConcreteSet Facade(int size = 1024)
+        {
+            var h = new float[size * size];
+            var a = new Color[size * size];
+            var sm = new float[size * size];
+            const int cols = 16, rows = 8;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                int i = y * size + x;
+                float cu = u * cols, cv = v * rows;
+                int cx = (int)cu, cy = (int)cv;
+                float fu = cu - cx, fv = cv - cy;
+
+                float mottling = Noise.Fbm(u * 4f, v * 4f, 4, 4, 4, 201);
+                float fine = Noise.Fbm(u * 96f, v * 96f, 96, 96, 2, 203);
+                float runs = Noise.Fbm(u * 64f, v * 3f, 64, 3, 3, 205);            // vertical rain runs
+
+                bool win = fu > 0.3f && fu < 0.7f && fv > 0.35f && fv < 0.75f;
+                bool frame = !win && fu > 0.27f && fu < 0.73f && fv > 0.32f && fv < 0.78f;
+                float slab = 1f - Mathf.SmoothStep(0.1f, 0.13f, fv);                 // floor slab band at the bottom of each storey
+                float pil = (cx % 2 == 0 ? 1f - Mathf.SmoothStep(0.05f, 0.08f, fu) : Mathf.SmoothStep(0.92f, 0.95f, fu)) * (1f - slab);
+
+                // Stains: below each sill (strongest right under it) and below each slab, broken by the runs.
+                float underSill = (fu > 0.26f && fu < 0.74f && fv < 0.35f && fv > 0.12f) ? Mathf.InverseLerp(0.12f, 0.35f, fv) : 0f;
+                float underSlab = fv > 0.86f ? Mathf.InverseLerp(0.86f, 1f, fv) * 0.5f : 0f; // drips from the slab above
+                float stain = Mathf.Clamp01((underSill + underSlab) * (0.55f + runs * 0.9f));
+
+                float height = 0.5f + fine * 0.05f + mottling * 0.04f + slab * 0.6f + pil * 0.35f;
+                if (frame) height -= 0.25f;
+                if (win) height -= 1f;
+                h[i] = height;
+
+                float g = 0.5f + mottling * 0.07f + fine * 0.03f + slab * 0.06f + pil * 0.03f
+                          - stain * 0.16f - Mathf.Max(0f, runs) * 0.05f;
+                if (frame) g -= 0.1f;
+                if (win)
+                {
+                    float sky = 0.07f + Noise.Hash(cx, cy, 207) * 0.05f + (fv - 0.35f) * 0.08f; // glass catches a little sky
+                    a[i] = new Color(sky, sky * 1.05f, sky * 1.12f);
+                    sm[i] = 0.88f;
+                }
+                else
+                {
+                    a[i] = Tint(g, 0.008f);
+                    sm[i] = Mathf.Clamp01(0.14f + stain * 0.18f + fine * 0.04f);   // wet stains are slicker
+                }
+            }
+            return Finish("City_Facade", size, a, h, sm, 1.4f);
+        }
+
+        /// <summary>
+        /// Large-scale variation as an HDRP detail map (R albedo, B smoothness; 0.5 = no change;
+        /// normals flat). Laid over the photo textures at a different, much larger tiling, so the
+        /// short repeat of the photo is broken up by stains that don't repeat with it.
+        /// <paramref name="vertical"/> adds rain runs for walls; floors get wet patches instead.
+        /// </summary>
+        public static Texture2D MacroVariation(bool vertical, int size = 512)
+        {
+            var c = new Color[size * size];
+            int seed = vertical ? 301 : 331;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                float blotch = Noise.Fbm(u * 3f, v * 3f, 3, 3, 5, seed);
+                float patch = Noise.Fbm(u * 7f, v * 7f, 7, 7, 3, seed + 5);
+                float albedo, smooth;
+                if (vertical)
+                {
+                    float runs = Noise.Fbm(u * 28f, v * 2f, 28, 2, 3, seed + 9);
+                    float wet = Mathf.Clamp01(runs * 2.2f - 0.15f) * Mathf.Clamp01(0.6f + blotch * 1.5f);
+                    albedo = 0.5f + blotch * 0.14f + patch * 0.05f - wet * 0.2f;
+                    smooth = 0.5f + wet * 0.25f;
+                }
+                else
+                {
+                    float wet = Mathf.SmoothStep(0.12f, 0.3f, blotch + patch * 0.3f);   // shallow puddle patches
+                    albedo = 0.5f + patch * 0.1f - wet * 0.13f + blotch * 0.04f;
+                    smooth = 0.5f + wet * 0.35f - Mathf.Max(0f, patch) * 0.1f;
+                }
+                c[y * size + x] = new Color(Mathf.Clamp01(albedo), 0.5f, Mathf.Clamp01(smooth), 0.5f);
+            }
+            return Save(vertical ? "Macro_Wall" : "Macro_Floor", size, size, c, TexKind.Linear);
+        }
+
         /// <summary>Tileable 3D noise (alpha = density) for the fog sea's local volumetric fog.</summary>
         public static Texture3D FogNoise3D(int size = 64)
         {

@@ -220,7 +220,7 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
 ## 6. Look and atmosphere
 
 - **Geometry**: modular boxes with 4 cm bevels (`LevelBuilder.bevel`), built by `MeshBuilder` and flat-shaded. Beaks,
-  window grids, drainpipes, poles, cables and tower silhouettes with emissive windows fill the
+  window grids, drainpipes, poles, cables and a brutalist background city fill the
   backdrop.
 - **Concrete**:
   - HDRP/Lit with **world-space triplanar** mapping, so nothing needs UVs and textures never
@@ -235,14 +235,23 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
   same average brightness as the procedural textures, so the lighting balance is unchanged.
 
   **Urban Jump > Photo Textures (CC0)** (a tick shows when on) switches between them and the
-  fully procedural textures in `Editor/ProceduralTextures.cs`. Grime, damp, detail normals,
+  fully procedural textures in `Editor/ProceduralTextures.cs`.
+
+  To hide the repeat, the scans had their large light/dark patches and bands flattened, and a
+  large stain/wetness layer (`Macro_Wall` / `Macro_Floor`, an HDRP detail map) is laid over them
+  at a much bigger, unrelated tiling (about 11 m on walls, 9 m on floors). Upward faces of wall
+  blocks use the floor concrete, so walkable tops never show the wall's board-form planks.
+- **Background city**: every tower uses a procedural brutalist facade (`City_Facade`: slab bands,
+  paired pilasters, recessed windows with glass, rain stains under every sill) whose window grid
+  matches the lit-window map. The geometry adds projecting floor slabs every 2 or 4 storeys,
+  corner fins, setback crowns, roof slabs and rooftop plant. Grime, damp, detail normals,
   city windows and rain are always procedural. If a photo set is missing, its material falls
   back to the procedural one automatically.
 - **Lighting**:
   - **Storm (day)**: an overcast grey gradient sky that supplies most of the light (soft, almost
     shadowless), HDRP volumetric clouds on the *Stormy* preset, a weak high key light with dimmed
     shadows (12 000 lux), rain haze in the fog, rain particles that follow the player, and lightning
-    flashes every 7–18 s (`ZoneBlender`). Exposure is pinned at EV 11.5.
+    flashes every 7–18 s (`ZoneBlender`). Exposure is pinned at EV 10.9.
   - **Tunnel**: eight hanging lamps (warm to cold) and its own dark-adapted exposure (EV 3) that
     the camera adjusts to within about a second of entering. Under the low 4 m ceilings at the
     entrance and exit the lamps are downward spots (a point light there burns the ceiling white),

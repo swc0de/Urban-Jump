@@ -137,8 +137,13 @@ namespace UrbanJump
             go.transform.SetParent(_group, false);
             go.transform.SetPositionAndRotation(center, rot);
             go.isStatic = true;
-            go.AddComponent<MeshFilter>().sharedMesh = BoxMesh(size);
-            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+            // Wall concrete gets the floor concrete on its upward faces, so walkable tops never show
+            // board-form planks (triplanar would project the wall texture straight down onto them).
+            bool splitTop = concreteFloor != null && mat != concreteFloor && concreteWall != null && Array.IndexOf(concreteWall, mat) >= 0;
+            go.AddComponent<MeshFilter>().sharedMesh = BoxMesh(size, splitTop);
+            var mr = go.AddComponent<MeshRenderer>();
+            if (splitTop) mr.sharedMaterials = new[] { mat, concreteFloor };
+            else mr.sharedMaterial = mat;
 
             switch (surf)
             {
@@ -187,16 +192,36 @@ namespace UrbanJump
             return Box(name, center, new Vector3(x1 - x0, thickness, len + 0.02f), surf, rot, null, false);
         }
 
-        Mesh BoxMesh(Vector3 size)
+        Mesh BoxMesh(Vector3 size, bool splitTop = false)
         {
-            string key = $"{size.x:0.###}x{size.y:0.###}x{size.z:0.###}b{bevel:0.###}";
+            string key = $"{size.x:0.###}x{size.y:0.###}x{size.z:0.###}b{bevel:0.###}" + (splitTop ? "t" : "");
             if (_boxCache.TryGetValue(key, out Mesh m) && m != null) return m;
             var mb = new MeshBuilder();
             mb.AddBevelBox(Matrix4x4.identity, size, bevel);
             m = mb.ToMesh("Block_" + key);
+            if (splitTop) SplitTopFaces(m);
             if (meshSink != null) m = meshSink(m);
             _boxCache[key] = m;
             return m;
+        }
+
+        /// <summary>Moves upward-facing triangles (local normal.y &gt; 0.7) into sub-mesh 1.</summary>
+        static void SplitTopFaces(Mesh m)
+        {
+            var tris = m.triangles;
+            var normals = m.normals;   // flat shaded: every vertex carries its face normal
+            var sides = new List<int>(tris.Length);
+            var tops = new List<int>(tris.Length / 4);
+            for (int i = 0; i < tris.Length; i += 3)
+            {
+                float ny = (normals[tris[i]].y + normals[tris[i + 1]].y + normals[tris[i + 2]].y) / 3f;
+                var list = ny > 0.7f ? tops : sides;
+                list.Add(tris[i]); list.Add(tris[i + 1]); list.Add(tris[i + 2]);
+            }
+            m.subMeshCount = 2;
+            m.SetTriangles(sides, 0);
+            m.SetTriangles(tops, 1);
+            m.RecalculateBounds();
         }
 
         Material PickConcrete(Vector3 p, Surf surf)
@@ -366,15 +391,59 @@ namespace UrbanJump
             mb.AddTube(pts, 0.018f);
         }
 
-        /// <summary>Background tower block with emissive window dots (material does the windows).</summary>
+        /// <summary>
+        /// Background brutalist tower block. The material does the facade (slab bands, pilasters,
+        /// recessed and lit windows); the geometry adds what a texture can't: projecting floor
+        /// slabs every 4 storeys, corner fins, a setback crown, a roof slab and rooftop plant.
+        /// </summary>
         protected void Tower(Vector3 basePos, Vector3 size)
         {
             var mb = Batch("City", cityTower != null ? cityTower : concreteDark);
-            mb.AddBox(Matrix4x4.Translate(basePos + Vector3.up * size.y * 0.5f), size);
-            // Rooftop clutter for a less boxy silhouette.
-            if (_rng.NextDouble() < 0.6)
-                mb.AddBox(Matrix4x4.Translate(basePos + Vector3.up * (size.y + 1.5f) + new Vector3(Rand(-0.2f, 0.2f) * size.x, 0f, Rand(-0.2f, 0.2f) * size.z)),
-                    new Vector3(size.x * Rand(0.2f, 0.4f), 3f, size.z * Rand(0.2f, 0.4f)));
+            var plain = Batch("CityTrim", concreteFloor != null ? concreteFloor : concreteDark);
+            Matrix4x4 At(float y, float dx = 0f, float dz = 0f) => Matrix4x4.Translate(basePos + new Vector3(dx, y, dz));
+
+            // Storeys are 3 m (matches the facade texture), so heights snap to whole storeys.
+            float h = Mathf.Max(6f, Mathf.Round(size.y / 3f) * 3f);
+            bool crown = h > 45f && _rng.NextDouble() < 0.5;
+            float h1 = crown ? Mathf.Round(h * Rand(0.65f, 0.8f) / 3f) * 3f : h;
+            Vector2 fp = new Vector2(size.x, size.z);
+
+            Section(0f, h1, fp, Vector2.zero);
+            if (crown)
+            {
+                Vector2 fp2 = fp * Rand(0.55f, 0.8f);
+                Vector2 off = new Vector2((fp.x - fp2.x) * Rand(-0.4f, 0.4f), (fp.y - fp2.y) * Rand(-0.4f, 0.4f));
+                Section(h1 + 0.6f, h - h1, fp2, off);
+            }
+
+            void Section(float y0, float hs, Vector2 f, Vector2 o)
+            {
+                mb.AddBox(At(y0 + hs * 0.5f, o.x, o.y), new Vector3(f.x, hs, f.y));
+
+                // Projecting floor slabs every 4 storeys (on the facade's slab rows).
+                float bandEvery = _rng.NextDouble() < 0.5 ? 12f : 6f;
+                for (float y = Mathf.Ceil((y0 + 3f) / bandEvery) * bandEvery; y < y0 + hs - 2f; y += bandEvery)
+                    plain.AddBox(At(y + 0.18f, o.x, o.y), new Vector3(f.x + 0.7f, 0.36f, f.y + 0.7f));
+
+                // Corner fins on some towers: tall concrete blades proud of each corner.
+                if (_rng.NextDouble() < 0.5)
+                {
+                    for (int cx = -1; cx <= 1; cx += 2)
+                    for (int cz = -1; cz <= 1; cz += 2)
+                        mb.AddBox(At(y0 + hs * 0.5f, o.x + cx * (f.x * 0.5f + 0.15f), o.y + cz * (f.y * 0.5f + 0.15f)), new Vector3(1f, hs, 1f));
+                }
+
+                // Roof slab with a slight overhang: also keeps the facade texture off the roof.
+                plain.AddBox(At(y0 + hs + 0.3f, o.x, o.y), new Vector3(f.x + 0.6f, 0.6f, f.y + 0.6f));
+
+                // Rooftop plant: lift overrun / water tanks.
+                int plant = _rng.Next(0, 3);
+                for (int k = 0; k < plant; k++)
+                {
+                    Vector3 ps = new Vector3(f.x * Rand(0.15f, 0.35f), Rand(2f, 4.5f), f.y * Rand(0.15f, 0.35f));
+                    plain.AddBox(At(y0 + hs + 0.6f + ps.y * 0.5f, o.x + Rand(-0.3f, 0.3f) * f.x, o.y + Rand(-0.3f, 0.3f) * f.y), ps);
+                }
+            }
         }
 
         // ------------------------------------------------------------------ Weathering

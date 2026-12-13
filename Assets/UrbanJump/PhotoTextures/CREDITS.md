@@ -20,10 +20,12 @@ Downloaded at 1K. Each set was turned into the three maps HDRP/Lit wants:
   colour) and levelled to the same average brightness as the procedural concrete (about 0.50
   sRGB for walls, 0.46 for the floor), so swapping textures doesn't change the lighting balance.
   The rust is left at its natural colour.
+  Large-scale light/dark patches, and the horizontal bands of `Wall_B` and `Wall_C`, were
+  flattened (fine detail kept), because those are what make a repeating tile noticeable.
 - **Normal.jpg**: Poly Haven's OpenGL normal map, unchanged (Unity uses the OpenGL convention).
 - **Mask.png**: built from Poly Haven's ARM map. R = metallic (only on the rust), G = ambient
   occlusion, B = detail mask (white), A = smoothness (1 − roughness), shifted so the average
-  matches the procedural concrete.
+  matches the procedural concrete. Ambient occlusion was softened by about half.
 
 The materials tile each set at its real-world size, using world-space triplanar mapping.
 Switch back to the generated textures with **Urban Jump > Photo Textures (CC0)**.

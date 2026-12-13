@@ -34,7 +34,7 @@ namespace UrbanJump
         [Tooltip("High sun hidden behind the clouds: it only gives soft, faint shadows (see the light's shadow dimmer).")]
         [FormerlySerializedAs("duskEuler")] public Vector3 dayEuler = new Vector3(52f, 160f, 0f);
         [FormerlySerializedAs("duskColor")] public Color dayColor = new Color(0.86f, 0.9f, 0.95f);
-        [Tooltip("Lux. Balanced against the storm sky (gradient sky exposure 12, scene exposure EV 11.5).")]
+        [Tooltip("Lux. Balanced against the storm sky (gradient sky exposure 12, scene exposure EV 10.9).")]
         [FormerlySerializedAs("duskIntensity")] public float dayIntensity = 12000f;
 
         [Header("Storm effects")]
