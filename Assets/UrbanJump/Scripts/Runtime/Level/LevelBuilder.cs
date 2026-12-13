@@ -8,7 +8,7 @@ namespace UrbanJump
     /// Builds the level from modular procedural pieces: chamfered concrete blocks, walls with
     /// mantleable lips, tilted pillars, cantilevered beaks, recessed window grids, the arched
     /// grille gate, the ventilation fan, drainpipes, railings, utility poles with sagging cables,
-    /// the overpass arc and a background city. Weathering (grime streaks under top edges and damp
+    /// and a background city. Weathering (grime streaks under top edges and damp
     /// at wall bases) is added as HDRP decal projectors placed per face.
     ///
     /// Layout is code: every platform is one line, so iterating on the course is quick. Run

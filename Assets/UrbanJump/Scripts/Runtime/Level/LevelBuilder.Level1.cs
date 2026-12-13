@@ -395,22 +395,6 @@ namespace UrbanJump
             // Streets far below the dusk rooftops (the night zone has no ground: fog sea only).
             BoxMM("Streets", new Vector3(-500f, -2f, -300f), new Vector3(500f, 0f, 205f), Surf.Solid, concreteDark, false);
 
-            // The curved elevated highway arc, crossing the skyline in front of the sun.
-            var ov = Batch("Overpass", concreteDark != null ? concreteDark : concreteFloor);
-            Vector3 c = new Vector3(40f, 48f, 520f);
-            Matrix4x4 m = Matrix4x4.Translate(c);
-            ov.AddArcBeam(m, 300f, 16f, 2.2f, 228f, 300f, 72);
-            ov.AddArcBeam(m * Matrix4x4.Translate(Vector3.up * 1.6f), 292.4f, 0.4f, 1.2f, 228f, 300f, 72);
-            ov.AddArcBeam(m * Matrix4x4.Translate(Vector3.up * 1.6f), 307.6f, 0.4f, 1.2f, 228f, 300f, 72);
-            for (float a = 230f; a <= 298f; a += 6f)
-            {
-                float r = a * Mathf.Deg2Rad;
-                Vector3 p = new Vector3(c.x + Mathf.Cos(r) * 300f, 0f, c.z + Mathf.Sin(r) * 300f);
-                Quaternion rot = Quaternion.LookRotation(new Vector3(-Mathf.Sin(r), 0f, Mathf.Cos(r)));
-                ov.AddBox(Matrix4x4.TRS(p + Vector3.up * 23.4f, rot, Vector3.one), new Vector3(4f, 46.8f, 3f));
-                ov.AddBox(Matrix4x4.TRS(p + Vector3.up * 46.2f, rot, Vector3.one), new Vector3(14f, 1.6f, 3.5f));
-            }
-
             if (!buildCity) return;
 
             // Tower-block silhouettes with emissive windows, fading into the height fog.
