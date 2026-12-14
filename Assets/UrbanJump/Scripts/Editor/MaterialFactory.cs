@@ -25,7 +25,7 @@ namespace UrbanJump.EditorTools
             public Material concreteFloor, concreteDark, metalRust, sodiumLamp, floodLamp, tunnelLampWarm, tunnelLampCold, windowGlass, cityTower, fanMetal, cable;
             public Material sleeve, skin, ghost, rain, grimeDecal, dampDecal;
             public Material poleWood, ceramic, galvanized, patchDarkDecal, patchLightDecal, rustStreakDecal;
-            public Material asphalt, paving, roadPaint, roadPaintYellow, filamentBulb, lampIron;
+            public Material asphalt, paving, roadPaint, roadPaintYellow, filamentBulb, lampIron, signalRed, signalAmber, signalGreen;
         }
 
         public class Textures
@@ -150,6 +150,10 @@ namespace UrbanJump.EditorTools
             s.tunnelLampCold = Emissive("Lamp_TunnelCold", new Color(0.9f, 0.93f, 0.97f), 1.6f);
             // Exposed filament bulbs on the street lamps: a deep amber glow, softer than sodium.
             s.filamentBulb = Emissive("Lamp_Filament", new Color(1f, 0.52f, 0.2f), 3.5f);
+            // Traffic-light lenses (LED red, amber, green).
+            s.signalRed = Emissive("Lamp_SignalRed", new Color(1f, 0.08f, 0.04f), 4f);
+            s.signalAmber = Emissive("Lamp_SignalAmber", new Color(1f, 0.55f, 0.05f), 4f);
+            s.signalGreen = Emissive("Lamp_SignalGreen", new Color(0.1f, 1f, 0.55f), 4f);
 
             // Brutalist facade: slab bands, pilasters and recessed windows in the normal map; the
             // lit windows (emissive) use the same 16 x 8 grid. Large stains break up the repeat.

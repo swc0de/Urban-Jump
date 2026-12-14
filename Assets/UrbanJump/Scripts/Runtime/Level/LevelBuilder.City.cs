@@ -247,6 +247,7 @@ namespace UrbanJump
 
             const float paintH = 0.008f;
             float half = width * 0.5f;
+            int parkSide = PlanParking();
 
             // Dashed centre line: 3 m dashes, 6 m gaps.
             for (float a = from + 2f; a < to - 3f; a += 9f)
@@ -261,7 +262,8 @@ namespace UrbanJump
                 for (int i = 0; i <= steps; i++)
                 {
                     float a = Mathf.Min(to, from + i);
-                    bool open = i < steps && !InJunction(a, 0.5f);
+                    // Where cars park, the double yellows only guard the junctions.
+                    bool open = i < steps && !InJunction(a, 0.5f) && (side != parkSide || InJunction(a, 12f));
                     if (open && float.IsNaN(a0)) a0 = a;
                     if (!open && !float.IsNaN(a0))
                     {
@@ -309,7 +311,8 @@ namespace UrbanJump
                 }
             }
 
-            RoadProps(alongZ, centre, width, from, to, crossing);
+            int poleSide = RoadProps(alongZ, centre, width, from, to, crossing);
+            StreetLife(alongZ, centre, width, from, to, crossing, parkSide, poleSide);
         }
 
         /// <summary>

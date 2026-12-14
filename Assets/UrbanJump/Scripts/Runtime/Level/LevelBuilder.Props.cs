@@ -296,10 +296,10 @@ namespace UrbanJump
         void CourtyardPads(Rect inner)
         {
             var pad = Prop("Pad_1");
-            if (pad == null) return;
+            if (pad == null) { CourtyardLife(inner); return; }
             float pw = pad.bounds.size.x, pd = pad.bounds.size.z, pt = -pad.bounds.min.y;
             int nx = Mathf.FloorToInt(inner.width / pw), nz = Mathf.FloorToInt(inner.height / pd);
-            if (nx < 1 || nz < 1) return;
+            if (nx < 1 || nz < 1) { CourtyardLife(inner); return; }
             float x0 = inner.center.x - nx * pw * 0.5f, z0 = inner.center.y - nz * pd * 0.5f;
             bool near = DistanceToCourse(new Vector3(inner.center.x, 0f, inner.center.y)) < 60f;
             for (int ix = 0; ix < nx; ix++)
@@ -315,6 +315,7 @@ namespace UrbanJump
                 PlaceProp(p, new Vector3(cell.center.x, PavingTop + PRand(-0.004f, 0.004f), cell.center.y),
                     Quaternion.Euler(0f, flip, 0f), new Vector3(0.997f, PavingTop / Mathf.Max(0.05f, pt), 0.997f), "Courtyard", near);
             }
+            CourtyardLife(inner);
         }
 
         void AddFootprint(Vector3 centre, Vector2 footprint, Quaternion rot)
@@ -354,8 +355,9 @@ namespace UrbanJump
         /// Furniture from the imported kits along one road: a line of abandoned utility poles down one
         /// sidewalk with wires between them, roadworks fenced off with concrete barriers, and potholes.
         /// </summary>
-        void RoadProps(bool alongZ, float centre, float width, float from, float to, Vector2[] crossing)
+        int RoadProps(bool alongZ, float centre, float width, float from, float to, Vector2[] crossing)
         {
+            int poleSide = 0;
             float half = width * 0.5f;
             Vector3 P(float along, float across, float y) => alongZ ? new Vector3(centre + across, y, along) : new Vector3(along, y, centre + across);
             Vector3 dir = alongZ ? Vector3.forward : Vector3.right;
@@ -372,6 +374,7 @@ namespace UrbanJump
             if (HaveProp("Pole_1"))
             {
                 int side = PChance(0.5f) ? 1 : -1;
+                poleSide = side;
                 List<Vector3> prev = null;
                 for (float a = from + PRand(6f, 14f); a < to - 4f; a += PRand(28f, 34f))
                 {
@@ -424,6 +427,7 @@ namespace UrbanJump
                     float a0 = PRand(s0, s1 - len);
                     int side = PChance(0.5f) ? 1 : -1;
                     float inner = 0.9f, outer = half - 1.3f;
+                    _roadworks.Add(new Roadworks { alongZ = alongZ, centre = centre, a0 = a0, a1 = a0 + len, side = side });
                     bool near = DistanceToCourse(P(a0, 0f, 0f)) < 110f;
                     string[] kinds = PChance(0.5f)
                         ? new[] { "Barrier_Block", "Barrier_Block", "Barrier_Striped", "Barrier_Red" }
@@ -460,10 +464,11 @@ namespace UrbanJump
                     {
                         if (!PChance(0.55f)) continue;
                         float w = PRand(1.2f, 2.6f);
-                        SurfaceDecal(_group, crackedDecal, P(a, PRand(-half + 1.6f, half - 1.6f), 0f), Vector3.up,
+                        SurfaceDecal(_group, crackedDecal, P(a, PRand(-half + 2.8f, half - 2.8f), 0f), Vector3.up,
                             Quaternion.Euler(0f, PRand(0f, 360f), 0f) * Vector3.forward, new Vector2(w, w * 1.18f));
                     }
             }
+            return poleSide;
         }
 
         /// <summary>Upright rotation turning local +X (the long side of poles' wires and barriers) to <paramref name="d"/>.</summary>

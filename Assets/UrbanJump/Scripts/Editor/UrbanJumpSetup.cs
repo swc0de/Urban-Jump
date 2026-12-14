@@ -417,6 +417,9 @@ namespace UrbanJump.EditorTools
             lb.roadPaintYellow = MaterialFactory.Load("Road_PaintYellow");
             lb.filamentBulb = MaterialFactory.Load("Lamp_Filament");
             lb.lampIron = MaterialFactory.Load("Iron_Painted");
+            lb.signalRed = MaterialFactory.Load("Lamp_SignalRed");
+            lb.signalAmber = MaterialFactory.Load("Lamp_SignalAmber");
+            lb.signalGreen = MaterialFactory.Load("Lamp_SignalGreen");
             lb.buildingStyles = ImportedBuildings.Styles();
             lb.props = ImportedBuildings.Props();
             lb.crackedDecal = ImportedBuildings.CrackedDecal();

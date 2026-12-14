@@ -275,6 +275,18 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
     potholes of scanned cracked concrete are scattered through the lanes.
   - **Dwellings**: a terrace of low concrete dwellings fills the block behind the start and
     fronts the block opposite the course's first stretch.
+  - **Parked cars**: ten car models parked nose to tail along one kerb of most roads, facing the
+    way traffic drives on that side (UK, on the left). On that side the double yellow lines
+    only run near the junctions. Busier near the course, sparser further out.
+  - **Traffic lights**: one on the left of every approach to a junction, at the stop line,
+    facing the traffic. One lens glows: green on one road, red on the crossing road (sometimes amber).
+  - **Trees**: oaks along the sidewalks without utility poles (clear of lamps and walls) and in
+    the courtyards, at most `maxTrees` (90). Each switches to a simpler version further away.
+  - **Dumpsters** at the backs of sidewalks and in courtyards, against the walls.
+  - **People**: standing still on the sidewalks, alone or in twos and threes, in the
+    courtyards, and waiting at the zebra crossings. More near the course.
+  - The trash-can model was left out: its licence (Sketchfab Standard) doesn't allow the model
+    file to be shared in a public repository.
   - **Street lamps**: cast-iron posts with a shepherd's-crook arm holding one big exposed filament
     bulb, every 25 m on both sidewalks. The 36 nearest the course (`maxStreetLights`) cast real light.
   - **Buildings**: each block is lined along two sides with tower blocks built from three CC BY

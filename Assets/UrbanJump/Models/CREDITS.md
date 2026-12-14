@@ -15,6 +15,18 @@ credit them in the game's credits if you ship it.
 | `Barriers` | "Concrete Barriers" | Arsen Ismailov | <https://sketchfab.com/3d-models/concrete-barriers-96f1e7a248a44137b5943c0fb57c36a8> |
 | `Dwellings` | "Urban Concrete Dwellings" | Nicolai Kilstrup | <https://sketchfab.com/3d-models/urban-concrete-dwellings-0aa7f8a6e8d6453c9112124662471216> |
 | `Cracked` | "Cracked Concrete Old 3D Scan" | grafi | <https://sketchfab.com/3d-models/cracked-concrete-old-3d-scan-2d01ca3fd8fb4e96bf591110389a128c> |
+| `People` | "WIP - Lowpoly People - 2" | Loïc Norgeot | <https://sketchfab.com/3d-models/wip-lowpoly-people-2-4cf6f452719c4363bab5faddbc221391> |
+| `Cars` | "Generic passenger car pack" | Comrade1280 | <https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5> |
+| `Dumpster` | "Dumpster Bin" | Deva C: | <https://sketchfab.com/3d-models/dumpster-bin-7daac324578348899321e9ea3cea25bb> |
+| `Trees` | "Mighty Oak Trees" | Jagobo | <https://sketchfab.com/3d-models/mighty-oak-trees-4f6ab5594a8a415aba3f958682b9ced5> |
+
+One model has a **non-commercial** licence, **CC BY-NC 4.0**
+(<https://creativecommons.org/licenses/by-nc/4.0/>): free to use and share, with credit, but
+**not in anything sold or otherwise used commercially**. Replace it before selling the game.
+
+| Folder | Model | Author | Source |
+|---|---|---|---|
+| `Traffic` | "Traffic Light" | Lyskilde | <https://sketchfab.com/3d-models/traffic-light-321e93bc36af4531b350febcfefee621> |
 
 ## Changes made
 
@@ -45,6 +57,17 @@ The street props were changed too:
 - **Barriers**: split into seven separate barriers, each standing on its base.
 - **Dwellings**: small clutter (bottles, cans, labels, cigarettes, leaves) was removed to keep
   the file size down.
+- **People**: only the six textured figures are used, each scaled to 1.75 m, standing on the
+  ground and facing +Z. The plain untextured copies were left out.
+- **Cars**: split into ten separate cars (body plus its own wheels), each turned to face +Z.
+  The ground disc was left out.
+- **Dumpster**: scaled to 1.85 m wide.
+- **Traffic Light**: scaled to 3.4 m tall, turned to face +Z and pivoted on its post; the centres
+  of its three lenses are recorded so the game can light one of them.
+- **Trees**: scaled to about 8.5-11 m tall, each of the three oaks in two simplified versions
+  (about 24-48 thousand and 9-18 thousand triangles, from about 115 thousand): the bark was
+  simplified by merging nearby vertices, and some of the leaf clusters were removed and the
+  rest enlarged so the crowns stay full. The leaves use cut-out instead of blended transparency.
 - **Cracked**: the scan's mesh is not used. Its colour and surface detail were baked into a
   flat decal texture with a soft transparent edge and a matching normal map, levelled to the
   brightness of the rest of the concrete.

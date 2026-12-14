@@ -55,7 +55,7 @@ namespace UrbanJump.EditorTools
             ("Slab", 2, 2),    // 69 m, 21 storeys
         };
 
-        static readonly string[] PropSets = { "Poles", "Sidewalk", "Barriers", "Dwellings" };
+        static readonly string[] PropSets = { "Poles", "Sidewalk", "Barriers", "Dwellings", "People", "Traffic", "Dumpster", "Cars", "Trees" };
 
         class MatInfo
         {

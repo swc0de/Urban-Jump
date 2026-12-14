@@ -67,6 +67,10 @@ namespace UrbanJump
         public Material crackedDecal;
         [Tooltip("Cracked-concrete patches per 100 m² of rooftop.")]
         public float crackedDensity = 1.1f;
+        [Tooltip("Most oak trees in the city (each is a separate object with two levels of detail).")]
+        public int maxTrees = 90;
+        [Tooltip("Lit traffic-light lenses.")]
+        public Material signalRed, signalAmber, signalGreen;
 
         /// <summary>One imported prop: mesh with its pivot (see ImportedBuildings), bounds in its own space, wire anchors.</summary>
         [Serializable]
@@ -168,6 +172,7 @@ namespace UrbanJump
             _propBatches.Clear();
             _footprints.Clear();
             _propRng = new System.Random(seed * 7919 + 101);
+            ResetStreet();
 
             if (layout == Layout.TestCourse) BuildTestCourse();
             else BuildLevel1();
