@@ -61,6 +61,23 @@ namespace UrbanJump
         public BuildingStyle[] buildingStyles;
         [Tooltip("Real lights on the street lamps nearest the course (the rest only glow).")]
         public int maxStreetLights = 36;
+        [Tooltip("Imported props: abandoned poles, paving slabs, barriers, the dwellings terrace (Build Everything fills this in).")]
+        public PropModel[] props;
+        [Tooltip("Broken, cracked concrete scanned in 3D: patches on the course rooftops and potholes in the roads.")]
+        public Material crackedDecal;
+        [Tooltip("Cracked-concrete patches per 100 m² of rooftop.")]
+        public float crackedDensity = 1.1f;
+
+        /// <summary>One imported prop: mesh with its pivot (see ImportedBuildings), bounds in its own space, wire anchors.</summary>
+        [Serializable]
+        public class PropModel
+        {
+            public string name;
+            public Mesh mesh;
+            public Material[] materials;
+            public Bounds bounds;
+            public Vector3[] anchors;
+        }
 
         /// <summary>One ready-made building: mesh centred on its footprint, ground at y = 0, long side along local X.</summary>
         [Serializable]
@@ -147,10 +164,16 @@ namespace UrbanJump
             _root.SetParent(transform, false);
             _group = _root;
 
+            _propLookup = null;
+            _propBatches.Clear();
+            _footprints.Clear();
+            _propRng = new System.Random(seed * 7919 + 101);
+
             if (layout == Layout.TestCourse) BuildTestCourse();
             else BuildLevel1();
 
             FlushBatches();
+            FlushProps();
         }
 
         // ================================================================== Primitive helpers
@@ -211,6 +234,7 @@ namespace UrbanJump
             }
 
             if (weather && weatheringDecals && surf != Surf.Deco) Weather(go.transform, size, dampY);
+            if (surf == Surf.Floor && weatheringDecals && crackedDecal != null && IsConcrete(mat)) CrackedPatches(go.transform, size);
             if (weather && architecturalTrim && surf != Surf.Deco && IsConcrete(mat)) Trim(go.transform, size, surf);
             return go;
         }

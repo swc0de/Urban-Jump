@@ -291,16 +291,39 @@ namespace UrbanJump.EditorTools
         }
 
         /// <summary>
-        /// Material for an imported building (see ImportedBuildings): the model's own texture on its
-        /// UVs, kept fairly rough; windows become dark glossy glass that mirrors the storm sky.
+        /// Material for an imported model (see ImportedBuildings): the model's own textures on its UVs.
+        /// Windows become dark glossy glass that mirrors the storm sky. alphaMode: 0 opaque,
+        /// 1 cutout (fences, debris), 2 transparent (stains and decals laid over walls).
         /// </summary>
-        public static Material Building(string name, Texture2D tex, Color color, float smoothness, bool doubleSided, bool glass)
+        public static Material Imported(string name, Texture2D tex, Texture2D normal, Color color, float metallic, float smoothness,
+            bool doubleSided, bool glass, int alphaMode, float cutoff)
         {
-            var m = Lit(name, glass ? new Color(0.02f, 0.024f, 0.028f) : color, 0f, glass ? 0.9f : Mathf.Min(smoothness, 0.3f));
-            m.SetTexture("_BaseColorMap", glass ? null : tex);
+            var m = Lit(name, glass ? new Color(0.02f, 0.024f, 0.028f, 1f) : color, glass ? 0f : metallic,
+                glass ? 0.9f : Mathf.Min(smoothness, 0.6f));
             m.SetFloat("_UVBase", 0f);
+            m.SetTexture("_BaseColorMap", glass ? null : tex);
+            m.SetTexture("_NormalMap", glass ? null : normal);
+            m.SetFloat("_NormalScale", 1f);
+            m.SetTexture("_MaskMap", null);
             m.SetFloat("_DoubleSidedEnable", doubleSided ? 1f : 0f);
+            m.SetFloat("_AlphaCutoffEnable", alphaMode == 1 ? 1f : 0f);
+            m.SetFloat("_AlphaCutoff", cutoff);
+            m.SetFloat("_SurfaceType", alphaMode == 2 ? 1f : 0f);
+            m.SetFloat("_BlendMode", 0f);
             m.enableInstancing = true;
+            Finish(m);
+            return m;
+        }
+
+        /// <summary>Decal that lays both colour and surface relief (normal map) over what it touches.</summary>
+        public static Material DecalWithNormal(string name, Texture2D albedo, Texture2D normal)
+        {
+            var m = Decal(name, albedo, Color.white);
+            m.SetTexture("_NormalMap", normal);
+            m.SetFloat("_AffectNormal", 1f);
+            m.SetFloat("_NormalBlendSrc", 1f);   // normal opacity from the albedo alpha (no mask map)
+            m.SetFloat("_MaskBlendSrc", 1f);
+            m.SetFloat("_DecalBlend", 1f);
             Finish(m);
             return m;
         }

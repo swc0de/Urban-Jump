@@ -84,10 +84,11 @@ Assets/UrbanJump/Scripts/
     Audio/    ProceduralAudio (synthesised clips), GameAudio
 Assets/UrbanJump/Audio/   CC0 recordings (movement, ambience, thunder, fan) + checkpoint boop (CREDITS.md)
 Assets/UrbanJump/PhotoTextures/   CC0 Poly Haven concrete + rust scans (CREDITS.md)
-Assets/UrbanJump/Models/   three CC BY tower-block models, sliced into stackable pieces (CREDITS.md)
+Assets/UrbanJump/Models/   CC BY models: three tower blocks (sliced into stackable pieces), utility poles,
+                           paving slabs, concrete barriers, a dwellings terrace, a cracked-concrete scan (CREDITS.md)
     Util/     Spring, MeshBuilder, GameLayers, HdrpBridge
   Editor/     UrbanJumpSetup (menu), ProceduralTextures, PhotoTextures, MaterialFactory, VolumeProfileFactory,
-              ImportedBuildings (stacks the model pieces into full-size buildings)
+              ImportedBuildings (stacks the model pieces into full-size buildings; loads the props)
 ```
 
 - **Timing**: physics runs at a fixed 100 Hz (`GameBootstrap.physicsRate`). All movement runs
@@ -263,8 +264,17 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
   - **Roads**: wet asphalt (aggregate, tar-sealed cracks, patches, mirror-smooth puddles) with
     dashed centre lines, double yellow lines, zebra crossings with stop lines, manholes and
     kerb drains.
-  - **Sidewalks**: 60 cm paving slabs, each with its own tone and tilt, with dirt and moss in the
-    joints, raised 15 cm behind a kerb.
+  - **Sidewalks**: two rows of real 2 m paving slabs along every block edge (the road-side row
+    carries the kerb), a few cracked or broken, each sitting a few mm off level. Open courtyards
+    are paved with large concrete pads. Without the models, procedural 60 cm slabs behind a kerb.
+  - **Utility poles**: a line of abandoned wooden poles down one sidewalk of every road, about
+    every 30 m, leaning a degree or two, with up to four wires strung between neighbours. About
+    one in five is a broken, unwired pole, which ends that run of wires.
+  - **Roadworks**: about a third of the stretches between junctions have a lane fenced off with
+    concrete barriers (jersey blocks, striped, red, fence or tarp panels) around a hole, and
+    potholes of scanned cracked concrete are scattered through the lanes.
+  - **Dwellings**: a terrace of low concrete dwellings fills the block behind the start and
+    fronts the block opposite the course's first stretch.
   - **Street lamps**: cast-iron posts with a shepherd's-crook arm holding one big exposed filament
     bulb, every 25 m on both sidewalks. The 36 nearest the course (`maxStreetLights`) cast real light.
   - **Buildings**: each block is lined along two sides with tower blocks built from three CC BY
@@ -272,7 +282,14 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
     repeat and stacked into nine variants from 11 to 27 storeys and up to 69 m long, so windows,
     doors and balconies stay their real size. Blocks level with the night section are capped at
     52 m. Buildings more than 110 m from the course cast no shadows.
-  - If the models are missing, the blocks fall back to the procedural towers below.
+  - If the models are missing, the blocks fall back to the procedural towers below, and the
+    props are simply left out.
+  - Small props are merged into one mesh per 120 m cell, so the thousands of slabs cost only a
+    few draw calls. They use their own random stream (`LevelBuilder.Props.cs`), so the course and
+    buildings keep their layout.
+- **Course props**: concrete barriers stand along the start roof's back railing (solid), and
+  walkable rooftops get patches of the cracked-concrete scan as decals (`crackedDensity`, about
+  one per 90 m², up to five per roof).
 - **Background city**: beyond the street grid, every tower uses a procedural brutalist facade (`City_Facade`: slab bands,
   paired pilasters, recessed windows with glass, rain stains under every sill) whose window grid
   matches the lit-window map. The geometry adds projecting floor slabs every 2 or 4 storeys,

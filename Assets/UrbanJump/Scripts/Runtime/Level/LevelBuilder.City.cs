@@ -103,6 +103,23 @@ namespace UrbanJump
             float maxHeight = r == 4 ? 52f : 999f;
 
             var inner = new Rect(rect.xMin + Sidewalk + 0.5f, rect.yMin + Sidewalk + 0.5f, rect.width - 2f * Sidewalk - 1f, rect.height - 2f * Sidewalk - 1f);
+            if (c == CourseColumn && r == 1 && Dwellings(inner, float.NaN, 0f) > 0f)
+            {
+                // Behind the start: the low dwellings terrace fills the block.
+                CourtyardPads(inner);
+                return;
+            }
+            if (c == CourseColumn + 1 && r == 2)
+            {
+                // Opposite the course's first stretch: dwellings along the front, towers behind.
+                float d = Dwellings(inner, inner.xMin, 1f);
+                if (d > 0f)
+                {
+                    Strip(new Vector3(inner.xMax, 0f, inner.yMin), Vector3.forward, inner.height, Vector3.left, inner.width - d - 3f, maxHeight);
+                    CourtyardPads(inner);
+                    return;
+                }
+            }
             if (sideColumn)
             {
                 // Strips along z; the front faces the course.
@@ -121,6 +138,7 @@ namespace UrbanJump
                 Strip(new Vector3(inner.xMin, 0f, inner.yMax), Vector3.right, inner.width, Vector3.back, maxDepth, maxHeight);
                 Strip(new Vector3(inner.xMin, 0f, inner.yMin), Vector3.right, inner.width, Vector3.forward, maxDepth, maxHeight);
             }
+            CourtyardPads(inner);
         }
 
         /// <summary>Raised paving (15 cm) over the whole block, with a granite-grey kerb around it.</summary>
@@ -129,6 +147,12 @@ namespace UrbanJump
             var slabs = Batch("Sidewalks", paving != null ? paving : concreteFloor);
             var kerb = Batch("Kerbs", concreteFloor != null ? concreteFloor : concreteDark);
             slabs.AddBox(Matrix4x4.Translate(new Vector3(r.center.x, 0.075f, r.center.y)), new Vector3(r.width - 0.5f, 0.15f, r.height - 0.5f));
+            if (HaveSlabs)
+            {
+                // Real paving slabs with their own kerbs along the edges.
+                SidewalkSlabs(r);
+                return;
+            }
             const float k = 0.25f, kh = 0.16f;
             kerb.AddBevelBox(Matrix4x4.Translate(new Vector3(r.center.x, kh * 0.5f, r.yMin + k * 0.5f)), new Vector3(r.width, kh, k), 0.02f);
             kerb.AddBevelBox(Matrix4x4.Translate(new Vector3(r.center.x, kh * 0.5f, r.yMax - k * 0.5f)), new Vector3(r.width, kh, k), 0.02f);
@@ -176,6 +200,7 @@ namespace UrbanJump
                     Vector3 pos = start + dir * (t + len * 0.5f) + inward * (depth * 0.5f);
                     bool alongX = Mathf.Abs(dir.x) > 0.5f;
                     Tower(pos, alongX ? new Vector3(len, h, depth) : new Vector3(depth, h, len));
+                    AddFootprint(pos, alongX ? new Vector2(len, depth) : new Vector2(depth, len), Quaternion.identity);
                     t += len + Rand(4f, 9f);
                 }
             }
@@ -192,6 +217,7 @@ namespace UrbanJump
             mr.sharedMaterials = s.materials;
             // Far buildings can't shadow anything that matters (and their shadows vanish in the rain haze).
             if (DistanceToCourse(pos) > 110f) mr.shadowCastingMode = ShadowCastingMode.Off;
+            AddFootprint(pos, s.footprint, go.transform.rotation);
             var col = go.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, s.height * 0.5f, 0f);
             col.size = new Vector3(s.footprint.x, s.height, s.footprint.y);
@@ -282,6 +308,8 @@ namespace UrbanJump
                     StreetLamp(basePos, P(a, 0f, 0.15f) - basePos);
                 }
             }
+
+            RoadProps(alongZ, centre, width, from, to, crossing);
         }
 
         /// <summary>

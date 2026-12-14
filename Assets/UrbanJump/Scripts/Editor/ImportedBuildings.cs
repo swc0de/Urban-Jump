@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Text;
 using UnityEditor;
 using UnityEngine;
@@ -9,28 +10,36 @@ using UnityEngine.Rendering;
 namespace UrbanJump.EditorTools
 {
     /// <summary>
-    /// Turns the three CC-BY tower-block models in Assets/UrbanJump/Models into full-size
-    /// buildings for the street-level city.
+    /// Loads the CC-BY models in Assets/UrbanJump/Models (see its CREDITS.md) for the street-level city.
     ///
-    /// Each model was converted offline (see Models/CREDITS.md) to real scale (2.85 m storeys) and
-    /// cut into a 3 x 3 grid of pieces: ground / middle / roof storeys by start / middle / end bays.
-    /// The cuts sit exactly on the facade's repeat (two storeys high, one bay wide), so stacking
-    /// extra copies of the middle pieces makes a building taller and longer while every window,
-    /// door and balcony stays its real size.
+    /// Tower blocks (Panel, Tower, Slab): each was converted offline to real scale (2.85 m storeys)
+    /// and cut into a 3 x 3 grid of pieces: ground / middle / roof storeys by start / middle / end
+    /// bays. The cuts sit exactly on the facade's repeat (two storeys high, one bay wide), so stacking
+    /// extra copies of the middle pieces makes a building taller and longer while every window, door
+    /// and balcony stays its real size.
     ///
-    /// File format (UJB1, little endian), written by the converter:
-    ///   "UJB1", float storeyPitch, float bayPitch (along local X; 0 = no bays),
-    ///   int materialCount, per material: string name, string texture, float4 colour, float smoothness,
-    ///                                    byte doubleSided, byte glass
-    ///   int pieceCount, per piece: byte row, byte column, int vertexCount,
-    ///                              float3[] positions, float3[] normals, float2[] uvs,
-    ///                              int subMeshCount, per sub-mesh: int material, int indexCount, int[] indices
-    ///   (strings are int byte length + UTF-8)
+    /// Props (Poles, Sidewalk, Barriers, Dwellings): each piece is one ready-made prop, pivoted for
+    /// placement (poles on the mast at ground level, paving slabs on their top surface, everything
+    /// else centred on its footprint with its base at y = 0). Poles also carry wire anchor points.
+    ///
+    /// Cracked: a decal baked from a 3D scan of broken concrete (albedo with alpha + normal map).
+    ///
+    /// File format (UJB2, little endian, gzip-compressed), written by the converter:
+    ///   "UJB2", float storeyPitch, float bayPitch (along local X; 0 = no bays),
+    ///   int materialCount, per material:
+    ///       string name, string baseTexture, string normalTexture, float4 colour, float metallic,
+    ///       float smoothness, byte doubleSided, byte glass, byte alphaMode (0 opaque, 1 cutout, 2 blend),
+    ///       float alphaCutoff
+    ///   int pieceCount, per piece:
+    ///       string name, byte row, byte column, int anchorCount, float3[] anchors,
+    ///       int vertexCount, float3[] positions, float3[] normals, float2[] uvs,
+    ///       int subMeshCount, per sub-mesh: int material, int indexCount, int[] indices
+    ///   (strings are int byte length + UTF-8; positions already in Unity's coordinate system)
     /// </summary>
     public static class ImportedBuildings
     {
         public const string Folder = "Assets/UrbanJump/Models";
-        const string MeshAsset = "Assets/UrbanJump/Generated/Buildings_Meshes.asset";
+        const string MeshAsset = "Assets/UrbanJump/Generated/Imported_Meshes.asset";
 
         /// <summary>Which variants to build: model, extra bays (1 = original), stacked storey pairs (1 = original).</summary>
         static readonly (string model, int bays, int storeys)[] Variants =
@@ -46,29 +55,78 @@ namespace UrbanJump.EditorTools
             ("Slab", 2, 2),    // 69 m, 21 storeys
         };
 
-        class MatInfo { public string name, tex; public Color col; public float smooth; public bool doubleSided, glass; }
-        class Piece { public int row, col; public Vector3[] pos, nrm; public Vector2[] uv; public List<(int mat, int[] idx)> subs = new List<(int, int[])>(); }
+        static readonly string[] PropSets = { "Poles", "Sidewalk", "Barriers", "Dwellings" };
+
+        class MatInfo
+        {
+            public string name, tex, normal;
+            public Color col;
+            public float metallic, smooth, cutoff;
+            public bool doubleSided, glass;
+            public int alphaMode;
+        }
+
+        class Piece
+        {
+            public string name;
+            public int row, col;
+            public Vector3[] anchors, pos, nrm;
+            public Vector2[] uv;
+            public List<(int mat, int[] idx)> subs = new List<(int, int[])>();
+        }
+
         class Model { public string name; public float pitchY, pitchL; public MatInfo[] mats; public List<Piece> pieces = new List<Piece>(); }
 
-        static LevelBuilder.BuildingStyle[] _cache;
+        static LevelBuilder.BuildingStyle[] _styles;
+        static LevelBuilder.PropModel[] _props;
+        static Material _cracked;
 
         /// <summary>The building variants, built once per editor session (Generate Assets rebuilds them).</summary>
         public static LevelBuilder.BuildingStyle[] Styles()
         {
-            if (_cache != null && Array.TrueForAll(_cache, s => s.mesh != null)) return _cache;
-            return BuildAll();
+            if (!Fresh()) BuildAll();
+            return _styles;
         }
 
-        /// <summary>Builds every variant (meshes saved in one asset) and returns them ready for the LevelBuilder.</summary>
-        public static LevelBuilder.BuildingStyle[] BuildAll()
+        /// <summary>The props (poles, paving slabs, barriers, dwellings), built with the buildings.</summary>
+        public static LevelBuilder.PropModel[] Props()
         {
-            _cache = BuildVariants();
-            return _cache;
+            if (!Fresh()) BuildAll();
+            return _props;
         }
 
-        static LevelBuilder.BuildingStyle[] BuildVariants()
+        /// <summary>Decal of broken, cracked concrete baked from a 3D scan (null if missing).</summary>
+        public static Material CrackedDecal()
+        {
+            if (!Fresh()) BuildAll();
+            return _cracked;
+        }
+
+        static bool Fresh() =>
+            _styles != null && _props != null &&
+            Array.TrueForAll(_styles, s => s.mesh != null) && Array.TrueForAll(_props, p => p.mesh != null);
+
+        /// <summary>Builds every building variant and prop (meshes saved in one asset).</summary>
+        public static void BuildAll()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(MeshAsset));
+            AssetDatabase.DeleteAsset("Assets/UrbanJump/Generated/Buildings_Meshes.asset");   // older layout
+            AssetDatabase.DeleteAsset(MeshAsset);
+            var container = new Mesh { name = "Imported_Meshes" };
+            AssetDatabase.CreateAsset(container, MeshAsset);
+
+            _styles = BuildVariants(container);
+            _props = BuildProps(container);
+            _cracked = BuildCracked();
+            AssetDatabase.SaveAssets();
+        }
+
+        // ------------------------------------------------------------------ Buildings
+
+        static LevelBuilder.BuildingStyle[] BuildVariants(Mesh container)
         {
             var models = new Dictionary<string, Model>();
+            var materials = new Dictionary<string, (Material[] mats, int[] map)>();
             foreach (var v in Variants)
             {
                 if (models.ContainsKey(v.model)) continue;
@@ -79,34 +137,70 @@ namespace UrbanJump.EditorTools
                     continue;
                 }
                 models[v.model] = m;
-            }
-            if (models.Count == 0) return Array.Empty<LevelBuilder.BuildingStyle>();
-
-            Directory.CreateDirectory(Path.GetDirectoryName(MeshAsset));
-            AssetDatabase.DeleteAsset(MeshAsset);
-            var container = new Mesh { name = "Buildings_Meshes" };
-            AssetDatabase.CreateAsset(container, MeshAsset);
-
-            var materials = new Dictionary<string, Material[]>();
-            var mapping = new Dictionary<string, int[]>();
-            foreach (var kv in models)
-            {
-                var (mats, map) = CreateMaterials(kv.Value);
-                materials[kv.Key] = mats;
-                mapping[kv.Key] = map;
+                materials[v.model] = CreateMaterials(m);
             }
 
             var styles = new List<LevelBuilder.BuildingStyle>();
             foreach (var v in Variants)
             {
                 if (!models.TryGetValue(v.model, out Model model)) continue;
-                var style = Assemble(model, v.bays, v.storeys, materials[v.model], mapping[v.model]);
-                style.mesh.name = style.name;
-                AssetDatabase.AddObjectToAsset(style.mesh, container);
-                styles.Add(style);
+                var (mats, map) = materials[v.model];
+                var (mesh, subMats, bounds) = Assemble(model, model.pieces, v.bays, v.storeys, mats, map, true);
+                mesh.name = $"Bld_{model.name}_{v.bays}x{v.storeys}";
+                AssetDatabase.AddObjectToAsset(mesh, container);
+                styles.Add(new LevelBuilder.BuildingStyle
+                {
+                    name = mesh.name,
+                    mesh = mesh,
+                    materials = subMats,
+                    footprint = new Vector2(bounds.size.x, bounds.size.z),
+                    height = bounds.size.y,
+                });
             }
-            AssetDatabase.SaveAssets();
             return styles.ToArray();
+        }
+
+        // ------------------------------------------------------------------ Props
+
+        static LevelBuilder.PropModel[] BuildProps(Mesh container)
+        {
+            var props = new List<LevelBuilder.PropModel>();
+            foreach (string set in PropSets)
+            {
+                var model = Load(set);
+                if (model == null)
+                {
+                    Debug.LogWarning($"[UrbanJump] Prop set '{set}' is missing from {Folder}: those props are skipped.");
+                    continue;
+                }
+                var (mats, map) = CreateMaterials(model);
+                foreach (var pc in model.pieces)
+                {
+                    var (mesh, subMats, bounds) = Assemble(model, new List<Piece> { pc }, 1, 1, mats, map, false);
+                    mesh.name = "Prop_" + pc.name;
+                    AssetDatabase.AddObjectToAsset(mesh, container);
+                    props.Add(new LevelBuilder.PropModel
+                    {
+                        name = pc.name,
+                        mesh = mesh,
+                        materials = subMats,
+                        bounds = bounds,
+                        anchors = pc.anchors,
+                    });
+                }
+            }
+            return props.ToArray();
+        }
+
+        static Material BuildCracked()
+        {
+            string albedo = $"{Folder}/Cracked/Cracked_Albedo.png", normal = $"{Folder}/Cracked/Cracked_Normal.jpg";
+            if (!File.Exists(albedo) || !File.Exists(normal)) return null;
+            ConfigureTexture(albedo, false, true, 2048);
+            ConfigureTexture(normal, true, false, 2048);
+            var a = AssetDatabase.LoadAssetAtPath<Texture2D>(albedo);
+            var n = AssetDatabase.LoadAssetAtPath<Texture2D>(normal);
+            return a != null && n != null ? MaterialFactory.DecalWithNormal("Decal_Cracked", a, n) : null;
         }
 
         // ------------------------------------------------------------------ Reading
@@ -115,11 +209,21 @@ namespace UrbanJump.EditorTools
         {
             string path = $"{Folder}/{name}/{name}.bytes";
             if (!File.Exists(path)) return null;
-            using (var r = new BinaryReader(File.OpenRead(path)))
+            byte[] data = File.ReadAllBytes(path);
+            if (data.Length > 2 && data[0] == 0x1f && data[1] == 0x8b)
             {
-                if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "UJB1")
+                using (var gz = new GZipStream(new MemoryStream(data), CompressionMode.Decompress))
+                using (var ms = new MemoryStream())
                 {
-                    Debug.LogWarning($"[UrbanJump] {path} is not a building file.");
+                    gz.CopyTo(ms);
+                    data = ms.ToArray();
+                }
+            }
+            using (var r = new BinaryReader(new MemoryStream(data)))
+            {
+                if (Encoding.ASCII.GetString(r.ReadBytes(4)) != "UJB2")
+                {
+                    Debug.LogWarning($"[UrbanJump] {path} is not a model file this version can read (re-download the Models folder).");
                     return null;
                 }
                 var m = new Model { name = name, pitchY = r.ReadSingle(), pitchL = r.ReadSingle() };
@@ -130,22 +234,28 @@ namespace UrbanJump.EditorTools
                     {
                         name = ReadString(r),
                         tex = ReadString(r),
+                        normal = ReadString(r),
                         col = new Color(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle()),
+                        metallic = r.ReadSingle(),
                         smooth = r.ReadSingle(),
                         doubleSided = r.ReadByte() != 0,
                         glass = r.ReadByte() != 0,
+                        alphaMode = r.ReadByte(),
+                        cutoff = r.ReadSingle(),
                     };
                 }
                 int pieces = r.ReadInt32();
                 for (int p = 0; p < pieces; p++)
                 {
-                    var pc = new Piece { row = r.ReadByte(), col = r.ReadByte() };
+                    var pc = new Piece { name = ReadString(r), row = r.ReadByte(), col = r.ReadByte() };
+                    pc.anchors = new Vector3[r.ReadInt32()];
+                    for (int i = 0; i < pc.anchors.Length; i++) pc.anchors[i] = ReadVector3(r);
                     int n = r.ReadInt32();
                     pc.pos = new Vector3[n];
                     pc.nrm = new Vector3[n];
                     pc.uv = new Vector2[n];
-                    for (int i = 0; i < n; i++) pc.pos[i] = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
-                    for (int i = 0; i < n; i++) pc.nrm[i] = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                    for (int i = 0; i < n; i++) pc.pos[i] = ReadVector3(r);
+                    for (int i = 0; i < n; i++) pc.nrm[i] = ReadVector3(r);
                     for (int i = 0; i < n; i++) pc.uv[i] = new Vector2(r.ReadSingle(), r.ReadSingle());
                     int subs = r.ReadInt32();
                     for (int s = 0; s < subs; s++)
@@ -162,12 +272,13 @@ namespace UrbanJump.EditorTools
         }
 
         static string ReadString(BinaryReader r) => Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()));
+        static Vector3 ReadVector3(BinaryReader r) => new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
 
         // ------------------------------------------------------------------ Materials
 
         /// <summary>
-        /// One HDRP Lit material per texture (the source files repeat textures across materials).
-        /// Untextured black materials are the windows: they become dark, glossy glass.
+        /// One HDRP Lit material per distinct look (the source files repeat textures across materials).
+        /// Untextured black materials are windows: they become dark, glossy glass.
         /// Returns the materials and a map from the file's material index to the merged one.
         /// </summary>
         static (Material[], int[]) CreateMaterials(Model model)
@@ -179,33 +290,48 @@ namespace UrbanJump.EditorTools
             {
                 var mi = model.mats[i];
                 bool glass = mi.glass || (string.IsNullOrEmpty(mi.tex) && mi.col.maxColorComponent < 0.05f);
-                string key = glass ? "Glass" : string.IsNullOrEmpty(mi.tex) ? "Plain_" + ColorUtility.ToHtmlStringRGB(mi.col) : Path.GetFileNameWithoutExtension(mi.tex);
+                string key = glass ? "Glass"
+                    : string.IsNullOrEmpty(mi.tex) ? "Plain_" + ColorUtility.ToHtmlStringRGB(mi.col)
+                    : Path.GetFileNameWithoutExtension(mi.tex) + (mi.alphaMode != 0 ? "_A" + mi.alphaMode : "");
                 int k = keys.IndexOf(key);
                 if (k < 0)
                 {
                     k = keys.Count;
                     keys.Add(key);
-                    Texture2D tex = null;
+                    Texture2D tex = null, nrm = null;
                     if (!glass && !string.IsNullOrEmpty(mi.tex))
                     {
-                        string texPath = $"{Folder}/{model.name}/{mi.tex}";
-                        ConfigureTexture(texPath);
-                        tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+                        string p = $"{Folder}/{model.name}/{mi.tex}";
+                        ConfigureTexture(p, false, mi.alphaMode != 0, 1024);
+                        tex = AssetDatabase.LoadAssetAtPath<Texture2D>(p);
                     }
-                    mats.Add(MaterialFactory.Building($"Bld_{model.name}_{key}", tex, mi.col, mi.smooth, mi.doubleSided, glass));
+                    if (!glass && !string.IsNullOrEmpty(mi.normal))
+                    {
+                        string p = $"{Folder}/{model.name}/{mi.normal}";
+                        ConfigureTexture(p, true, false, 1024);
+                        nrm = AssetDatabase.LoadAssetAtPath<Texture2D>(p);
+                    }
+                    mats.Add(MaterialFactory.Imported($"Imp_{model.name}_{key}", tex, nrm, mi.col, mi.metallic, mi.smooth,
+                        mi.doubleSided, glass, mi.alphaMode, mi.cutoff));
                 }
                 map[i] = k;
             }
             return (mats.ToArray(), map);
         }
 
-        static void ConfigureTexture(string path)
+        static void ConfigureTexture(string path, bool normalMap, bool alpha, int maxSize)
         {
             if (!(AssetImporter.GetAtPath(path) is TextureImporter ti)) return;
-            if (ti.sRGBTexture && ti.mipmapEnabled && ti.maxTextureSize == 1024 && ti.anisoLevel == 4) return;
-            ti.sRGBTexture = true;
+            var type = normalMap ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            var alphaSource = alpha ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
+            if (ti.textureType == type && ti.sRGBTexture == !normalMap && ti.alphaSource == alphaSource && ti.alphaIsTransparency == alpha
+                && ti.mipmapEnabled && ti.maxTextureSize == maxSize && ti.anisoLevel == 4) return;
+            ti.textureType = type;
+            ti.sRGBTexture = !normalMap;
+            ti.alphaSource = alphaSource;
+            ti.alphaIsTransparency = alpha;
             ti.mipmapEnabled = true;
-            ti.maxTextureSize = 1024;
+            ti.maxTextureSize = maxSize;
             ti.anisoLevel = 4;
             ti.SaveAndReimport();
         }
@@ -213,11 +339,12 @@ namespace UrbanJump.EditorTools
         // ------------------------------------------------------------------ Assembly
 
         /// <summary>
-        /// Stacks the pieces: the middle row is repeated <paramref name="storeys"/> times and the middle
-        /// column <paramref name="bays"/> times, with the roof / end pieces moved out to match. The result
-        /// is centred on its footprint with the ground at y = 0, long side along local X.
+        /// Builds one mesh from pieces. For buildings the middle row is repeated <paramref name="storeys"/>
+        /// times and the middle column <paramref name="bays"/> times, with the roof / end pieces moved
+        /// out to match, then the result is centred on its footprint with the ground at y = 0 (long side
+        /// along local X). Props keep the pivot they were exported with.
         /// </summary>
-        static LevelBuilder.BuildingStyle Assemble(Model model, int bays, int storeys, Material[] mats, int[] map)
+        static (Mesh, Material[], Bounds) Assemble(Model model, List<Piece> pieces, int bays, int storeys, Material[] mats, int[] map, bool recentre)
         {
             var pos = new List<Vector3>();
             var nrm = new List<Vector3>();
@@ -226,7 +353,7 @@ namespace UrbanJump.EditorTools
             for (int i = 0; i < tris.Length; i++) tris[i] = new List<int>();
 
             if (model.pitchL == 0f) bays = 1;
-            foreach (var pc in model.pieces)
+            foreach (var pc in pieces)
             {
                 int ny = pc.row == 1 ? storeys : 1;
                 int nl = pc.col == 1 ? bays : 1;
@@ -251,11 +378,15 @@ namespace UrbanJump.EditorTools
                 }
             }
 
-            // Centre the footprint and stand it on the ground.
             var b0 = new Bounds(pos[0], Vector3.zero);
             foreach (var p in pos) b0.Encapsulate(p);
-            var shift = new Vector3(-b0.center.x, -b0.min.y, -b0.center.z);
-            for (int i = 0; i < pos.Count; i++) pos[i] += shift;
+            if (recentre)
+            {
+                // Centre the footprint and stand it on the ground.
+                var shift = new Vector3(-b0.center.x, -b0.min.y, -b0.center.z);
+                for (int i = 0; i < pos.Count; i++) pos[i] += shift;
+                b0.center += shift;
+            }
 
             var used = new List<int>();
             for (int i = 0; i < tris.Length; i++) if (tris[i].Count > 0) used.Add(i);
@@ -273,15 +404,7 @@ namespace UrbanJump.EditorTools
             }
             mesh.RecalculateBounds();
             mesh.RecalculateTangents();
-
-            return new LevelBuilder.BuildingStyle
-            {
-                name = $"Bld_{model.name}_{bays}x{storeys}",
-                mesh = mesh,
-                materials = subMats,
-                footprint = new Vector2(b0.size.x, b0.size.z),
-                height = b0.size.y,
-            };
+            return (mesh, subMats, b0);
         }
     }
 }

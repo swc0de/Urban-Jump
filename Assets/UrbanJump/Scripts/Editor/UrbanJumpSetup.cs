@@ -418,6 +418,8 @@ namespace UrbanJump.EditorTools
             lb.filamentBulb = MaterialFactory.Load("Lamp_Filament");
             lb.lampIron = MaterialFactory.Load("Iron_Painted");
             lb.buildingStyles = ImportedBuildings.Styles();
+            lb.props = ImportedBuildings.Props();
+            lb.crackedDecal = ImportedBuildings.CrackedDecal();
         }
 
         /// <summary>Builds the geometry and stores every generated mesh inside one asset per scene.</summary>

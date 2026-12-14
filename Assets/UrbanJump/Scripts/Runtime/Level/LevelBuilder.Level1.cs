@@ -63,6 +63,8 @@ namespace UrbanJump
             Railing(new Vector3(-13.9f, 30f, -12f), new Vector3(-13.9f, 30f, 28f), 1.05f, Vector3.left);
             Railing(new Vector3(13.9f, 30f, -12f), new Vector3(13.9f, 30f, 28f), 1.05f, Vector3.right);
             Railing(new Vector3(-14f, 30f, -11.9f), new Vector3(14f, 30f, -11.9f), 1.05f, Vector3.back);
+            // Concrete barriers stacked against the back railing (clear of the spawn and the vents).
+            PlazaBarriers(-11.8f, 7f, 12.6f, 30f);
 
             // Sodium lamp post near the start.
             var post = Batch("Poles", metalRust);
