@@ -80,12 +80,14 @@ Assets/UrbanJump/Scripts/
     Camera/   CameraFeel (FOV, roll, bob, dip, shake), FPArms (procedural arms + IK)
     Game/     SpeedrunTimer, CheckpointSystem, Checkpoint, ZoneBox, GhostReplay,
               DebugOverlay, GameBootstrap
-    Level/    LevelBuilder (+ .TestCourse, .Level1), ZoneBlender, RotatingFan
+    Level/    LevelBuilder (+ .TestCourse, .Level1, .City), ZoneBlender, RotatingFan
     Audio/    ProceduralAudio (synthesised clips), GameAudio
 Assets/UrbanJump/Audio/   CC0 recordings (movement, ambience, thunder, fan) + checkpoint boop (CREDITS.md)
 Assets/UrbanJump/PhotoTextures/   CC0 Poly Haven concrete + rust scans (CREDITS.md)
+Assets/UrbanJump/Models/   three CC BY tower-block models, sliced into stackable pieces (CREDITS.md)
     Util/     Spring, MeshBuilder, GameLayers, HdrpBridge
-  Editor/     UrbanJumpSetup (menu), ProceduralTextures, PhotoTextures, MaterialFactory, VolumeProfileFactory
+  Editor/     UrbanJumpSetup (menu), ProceduralTextures, PhotoTextures, MaterialFactory, VolumeProfileFactory,
+              ImportedBuildings (stacks the model pieces into full-size buildings)
 ```
 
 - **Timing**: physics runs at a fixed 100 Hz (`GameBootstrap.physicsRate`). All movement runs
@@ -256,7 +258,22 @@ re-check gap sizes in `LevelBuilder.Level1.cs`.
   large stain/wetness layer (`Macro_Wall` / `Macro_Floor`, an HDRP detail map) is laid over them
   at a much bigger, unrelated tiling (about 11 m on walls, 9 m on floors). Upward faces of wall
   blocks use the floor concrete, so walkable tops never show the wall's board-form planks.
-- **Background city**: every tower uses a procedural brutalist facade (`City_Facade`: slab bands,
+- **Street-level city** (`LevelBuilder.City.cs`): the course stands on its own block in a grid
+  of 14 m roads, with 20 more blocks around it out to about 200 m.
+  - **Roads**: wet asphalt (aggregate, tar-sealed cracks, patches, mirror-smooth puddles) with
+    dashed centre lines, double yellow lines, zebra crossings with stop lines, manholes and
+    kerb drains.
+  - **Sidewalks**: 60 cm paving slabs, each with its own tone and tilt, with dirt and moss in the
+    joints, raised 15 cm behind a kerb.
+  - **Street lamps**: cast-iron posts with a shepherd's-crook arm holding one big exposed filament
+    bulb, every 25 m on both sidewalks. The 36 nearest the course (`maxStreetLights`) cast real light.
+  - **Buildings**: each block is lined along two sides with tower blocks built from three CC BY
+    models (`Assets/UrbanJump/Models`, see its `CREDITS.md`). Each model is sliced on its facade
+    repeat and stacked into nine variants from 11 to 27 storeys and up to 69 m long, so windows,
+    doors and balconies stay their real size. Blocks level with the night section are capped at
+    52 m. Buildings more than 110 m from the course cast no shadows.
+  - If the models are missing, the blocks fall back to the procedural towers below.
+- **Background city**: beyond the street grid, every tower uses a procedural brutalist facade (`City_Facade`: slab bands,
   paired pilasters, recessed windows with glass, rain stains under every sill) whose window grid
   matches the lit-window map. The geometry adds projecting floor slabs every 2 or 4 storeys,
   corner fins, setback crowns, roof slabs and rooftop plant. Grime, damp, detail normals,
@@ -345,6 +362,8 @@ rain, thunder, fan, breath and checkpoint.
   - the HDRP asset's decal draw distance and atlas size;
   - the volumetric fog quality and distance on the `Fog` override in the Storm and Night profiles;
   - shadow cascade distance on the sun.
+  - the street-level city: `Max Street Lights` on the Level Builder, or untick `Build City`
+    (both need a geometry rebuild).
 - For nicer indirect light, bake **Adaptive Probe Volumes** (Window > Rendering > Lighting). The
   scene works without them.
 

@@ -25,6 +25,7 @@ namespace UrbanJump.EditorTools
             public Material concreteFloor, concreteDark, metalRust, sodiumLamp, floodLamp, tunnelLampWarm, tunnelLampCold, windowGlass, cityTower, fanMetal, cable;
             public Material sleeve, skin, ghost, rain, grimeDecal, dampDecal;
             public Material poleWood, ceramic, galvanized, patchDarkDecal, patchLightDecal, rustStreakDecal;
+            public Material asphalt, paving, roadPaint, roadPaintYellow, filamentBulb, lampIron;
         }
 
         public class Textures
@@ -39,6 +40,8 @@ namespace UrbanJump.EditorTools
             public ProceduralTextures.ConcreteSet facade;
             public ProceduralTextures.ConcreteSet poleWood;
             public Texture2D patch, rustStreak;
+            /// <summary>Street level: wet asphalt (4 m tile) and sidewalk paving slabs (3 m tile).</summary>
+            public ProceduralTextures.ConcreteSet asphalt, paving;
         }
 
         public static Set CreateAll(Textures t)
@@ -97,6 +100,42 @@ namespace UrbanJump.EditorTools
             Triplanar(s.galvanized, 1f);
             Finish(s.galvanized);
 
+            // ---- Streets: wet asphalt, paving slabs, worn road paint, painted cast-iron lamp posts.
+            s.asphalt = Lit("Asphalt_Wet", Color.white, 0f, 0.5f);
+            if (t.asphalt != null) { ApplySet(s.asphalt, t.asphalt, 1f); Triplanar(s.asphalt, 4f); }
+            else s.asphalt.SetColor("_BaseColor", new Color(0.07f, 0.07f, 0.075f));
+            MacroDetail(s.asphalt, t.macroFloor, 4f / 13f);
+            Finish(s.asphalt);
+            s.paving = Lit("Paving_Slabs", Color.white, 0f, 0.5f);
+            if (t.paving != null) { ApplySet(s.paving, t.paving, 1f); Triplanar(s.paving, 3f); }
+            else s.paving.SetColor("_BaseColor", new Color(0.36f, 0.36f, 0.35f));
+            MacroDetail(s.paving, t.macroFloor, 3f / 11f);
+            Finish(s.paving);
+            s.roadPaint = Lit("Road_Paint", new Color(0.66f, 0.66f, 0.62f), 0f, 0.55f);
+            s.roadPaint.SetTexture("_DetailMap", t.detail);                 // scuffed, worn through in places
+            s.roadPaint.SetTextureScale("_DetailMap", new Vector2(0.8f, 0.8f));
+            s.roadPaint.SetFloat("_DetailAlbedoScale", 1.6f);
+            s.roadPaint.SetFloat("_DetailNormalScale", 0.4f);
+            s.roadPaint.SetFloat("_DetailSmoothnessScale", 1f);
+            Triplanar(s.roadPaint, 1f);
+            Finish(s.roadPaint);
+            s.roadPaintYellow = Lit("Road_PaintYellow", new Color(0.72f, 0.52f, 0.1f), 0f, 0.55f);
+            s.roadPaintYellow.SetTexture("_DetailMap", t.detail);
+            s.roadPaintYellow.SetTextureScale("_DetailMap", new Vector2(0.8f, 0.8f));
+            s.roadPaintYellow.SetFloat("_DetailAlbedoScale", 1.6f);
+            s.roadPaintYellow.SetFloat("_DetailNormalScale", 0.4f);
+            s.roadPaintYellow.SetFloat("_DetailSmoothnessScale", 1f);
+            Triplanar(s.roadPaintYellow, 1f);
+            Finish(s.roadPaintYellow);
+            s.lampIron = Lit("Iron_Painted", new Color(0.03f, 0.036f, 0.034f), 0.4f, 0.5f);   // black-green gloss paint
+            s.lampIron.SetTexture("_DetailMap", t.detail);
+            s.lampIron.SetTextureScale("_DetailMap", new Vector2(2f, 2f));
+            s.lampIron.SetFloat("_DetailAlbedoScale", 0.6f);
+            s.lampIron.SetFloat("_DetailNormalScale", 0.3f);
+            s.lampIron.SetFloat("_DetailSmoothnessScale", 1f);
+            Triplanar(s.lampIron, 1f);
+            Finish(s.lampIron);
+
             // ---- Glass & emissives
             s.windowGlass = Lit("Window_Glass", new Color(0.02f, 0.024f, 0.028f), 0f, 0.92f);
             Finish(s.windowGlass);
@@ -109,6 +148,8 @@ namespace UrbanJump.EditorTools
             // Tunnel strips are seen up close, under the tunnel's dark exposure: far dimmer.
             s.tunnelLampWarm = Emissive("Lamp_TunnelWarm", new Color(1f, 0.6f, 0.28f), 1.8f);
             s.tunnelLampCold = Emissive("Lamp_TunnelCold", new Color(0.9f, 0.93f, 0.97f), 1.6f);
+            // Exposed filament bulbs on the street lamps: a deep amber glow, softer than sodium.
+            s.filamentBulb = Emissive("Lamp_Filament", new Color(1f, 0.52f, 0.2f), 3.5f);
 
             // Brutalist facade: slab bands, pilasters and recessed windows in the normal map; the
             // lit windows (emissive) use the same 16 x 8 grid. Large stains break up the repeat.
@@ -234,6 +275,32 @@ namespace UrbanJump.EditorTools
             m.SetFloat("_DetailNormalScale", 0.7f);
             m.SetFloat("_DetailSmoothnessScale", 0.5f);
             Triplanar(m, metersPerTile);
+            Finish(m);
+            return m;
+        }
+
+        /// <summary>Large stains over a triplanar material; <paramref name="tiling"/> = texture tiles per stain tile.</summary>
+        static void MacroDetail(Material m, Texture2D macro, float tiling)
+        {
+            if (macro == null) return;
+            m.SetTexture("_DetailMap", macro);
+            m.SetTextureScale("_DetailMap", new Vector2(tiling, tiling));
+            m.SetFloat("_DetailAlbedoScale", 1.1f);
+            m.SetFloat("_DetailNormalScale", 0f);
+            m.SetFloat("_DetailSmoothnessScale", 1f);
+        }
+
+        /// <summary>
+        /// Material for an imported building (see ImportedBuildings): the model's own texture on its
+        /// UVs, kept fairly rough; windows become dark glossy glass that mirrors the storm sky.
+        /// </summary>
+        public static Material Building(string name, Texture2D tex, Color color, float smoothness, bool doubleSided, bool glass)
+        {
+            var m = Lit(name, glass ? new Color(0.02f, 0.024f, 0.028f) : color, 0f, glass ? 0.9f : Mathf.Min(smoothness, 0.3f));
+            m.SetTexture("_BaseColorMap", glass ? null : tex);
+            m.SetFloat("_UVBase", 0f);
+            m.SetFloat("_DoubleSidedEnable", doubleSided ? 1f : 0f);
+            m.enableInstancing = true;
             Finish(m);
             return m;
         }

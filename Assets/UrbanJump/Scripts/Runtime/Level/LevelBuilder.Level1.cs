@@ -405,10 +405,13 @@ namespace UrbanJump
         {
             Group("Backdrop");
 
-            // Streets far below the dusk rooftops (the night zone has no ground: fog sea only).
-            BoxMM("Streets", new Vector3(-500f, -2f, -300f), new Vector3(500f, 0f, 205f), Surf.Solid, concreteDark, false);
+            // Streets far below the rooftops (the night zone has no ground: fog sea only).
+            BoxMM("Streets", new Vector3(-500f, -2f, -300f), new Vector3(500f, 0f, 205f), Surf.Solid, asphalt != null ? asphalt : concreteDark, false);
 
             if (!buildCity) return;
+
+            // Street grid around the course: roads, sidewalks, lamps and full-size tower blocks.
+            BuildStreets();
 
             // Tower-block silhouettes with emissive windows, fading into the height fog.
             int placed = 0, guard = 0;
@@ -419,17 +422,10 @@ namespace UrbanJump
                 Vector3 p = new Vector3(Mathf.Cos(ang) * dist, 0f, 120f + Mathf.Sin(ang) * dist);
                 if (p.z > 230f) continue;                                // keep the night void empty
                 if (Mathf.Abs(p.x - 4f) < 60f && p.z > -60f) continue;   // keep the course corridor clear
+                if (InStreetGrid(p, 12f)) continue;                      // the street grid has real buildings
                 float h = Rand(35f, 150f) * (dist > 300f ? 1.3f : 1f);
                 Tower(p, new Vector3(Rand(16f, 34f), h, Rand(16f, 34f)));
                 placed++;
-            }
-
-            // Low street-level blocks close to the course for depth below the rooftops.
-            for (int i = 0; i < 26; i++)
-            {
-                float side = i % 2 == 0 ? -1f : 1f;
-                Vector3 p = new Vector3(side * Rand(32f, 70f), 0f, Rand(-40f, 200f));
-                Tower(p, new Vector3(Rand(12f, 24f), Rand(10f, 24f), Rand(12f, 24f)));
             }
         }
 

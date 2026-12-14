@@ -80,10 +80,15 @@ namespace UrbanJump.EditorTools
                 tex.patch = ProceduralTextures.PatchDecal();
                 tex.rustStreak = ProceduralTextures.RustStreakDecal();
                 tex.poleWood = ProceduralTextures.PoleWood();
+                EditorUtility.DisplayProgressBar("Urban Jump", "Asphalt, paving slabs", 0.72f);
+                tex.asphalt = ProceduralTextures.Asphalt();
+                tex.paving = ProceduralTextures.Paving();
                 EditorUtility.DisplayProgressBar("Urban Jump", "Fog noise", 0.7f);
                 ProceduralTextures.FogNoise3D();
                 EditorUtility.DisplayProgressBar("Urban Jump", "Materials", 0.8f);
                 MaterialFactory.CreateAll(tex);
+                EditorUtility.DisplayProgressBar("Urban Jump", "Tower blocks (imported models)", 0.85f);
+                ImportedBuildings.BuildAll();
                 EditorUtility.DisplayProgressBar("Urban Jump", "Volume profiles", 0.9f);
                 VolumeProfileFactory.Storm();
                 VolumeProfileFactory.Night();
@@ -406,6 +411,13 @@ namespace UrbanJump.EditorTools
             lb.poleWood = MaterialFactory.Load("Pole_Wood");
             lb.ceramic = MaterialFactory.Load("Insulator_Ceramic");
             lb.galvanized = MaterialFactory.Load("Metal_Galvanized");
+            lb.asphalt = MaterialFactory.Load("Asphalt_Wet");
+            lb.paving = MaterialFactory.Load("Paving_Slabs");
+            lb.roadPaint = MaterialFactory.Load("Road_Paint");
+            lb.roadPaintYellow = MaterialFactory.Load("Road_PaintYellow");
+            lb.filamentBulb = MaterialFactory.Load("Lamp_Filament");
+            lb.lampIron = MaterialFactory.Load("Iron_Painted");
+            lb.buildingStyles = ImportedBuildings.Styles();
         }
 
         /// <summary>Builds the geometry and stores every generated mesh inside one asset per scene.</summary>

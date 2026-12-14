@@ -239,6 +239,90 @@ namespace UrbanJump.EditorTools
             return Finish("Wood_Pole", size, a, h, sm, 1.6f);
         }
 
+        /// <summary>
+        /// Wet asphalt, 4 m tile: dark binder with light aggregate chips, tar-sealed cracks, older
+        /// patched areas, and shallow puddles that are smooth (mirror-like in the rain) and flat.
+        /// </summary>
+        public static ConcreteSet Asphalt(int size = 1024)
+        {
+            var h = new float[size * size];
+            var a = new Color[size * size];
+            var sm = new float[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                int i = y * size + x;
+                // Aggregate: fine chips and the odd coarse stone poking through the binder.
+                int k = size / 512;   // chip size in texels scales with resolution
+                float chip = Ramp(0.72f, 0.9f, Noise.Hash(x / (2 * k), y / (2 * k), 301))
+                             * Mathf.Clamp01(Noise.Perlin(u * 200f, v * 200f, 200, 200, 302) * 2f + 0.6f);
+                float grit = Noise.Hash(x, y, 303);
+                float coarse = Ramp(0.9f, 0.97f, Noise.Hash(x / (5 * k), y / (5 * k), 305));
+                float wear = Noise.Fbm(u * 5f, v * 5f, 5, 5, 4, 307);
+                float patch = Ramp(0.16f, 0.22f, Noise.Fbm(u * 2f, v * 2f, 2, 2, 3, 309));
+                // Long, gently wandering cracks, only along some stretches.
+                float crack = Mathf.Clamp01(1f - Mathf.Abs(Noise.Perlin(u * 3f, v * 3f, 3, 3, 311) + Noise.Perlin(u * 12f, v * 12f, 12, 12, 312) * 0.12f) * 40f)
+                              * Ramp(0.05f, 0.25f, Noise.Fbm(u * 2f, v * 2f, 2, 2, 2, 313));
+                float puddle = Ramp(0.2f, 0.3f, Noise.Fbm(u * 3f, v * 3f, 3, 3, 4, 315));
+
+                float g = 0.075f + wear * 0.02f + grit * 0.012f + chip * 0.05f + coarse * 0.07f;
+                g = Mathf.Lerp(g, 0.055f + grit * 0.01f + chip * 0.02f, patch);   // newer, darker patch
+                g = Mathf.Lerp(g, 0.04f, crack * 0.9f);                           // tar-sealed crack
+                g *= 1f - puddle * 0.35f;                                          // water darkens it
+                a[i] = new Color(g, g * 1.01f, g * 1.03f);
+
+                h[i] = 0.5f + chip * 0.25f + coarse * 0.35f + grit * 0.08f - crack * 0.3f;
+                h[i] = Mathf.Lerp(h[i], 0.45f, puddle);                            // water fills the texture
+                sm[i] = Mathf.Clamp01(Mathf.Lerp(0.48f + wear * 0.1f - coarse * 0.12f, 0.96f, puddle) + crack * 0.2f);
+            }
+            return Finish("Asphalt", size, a, h, sm, 1.4f);
+        }
+
+        /// <summary>
+        /// Concrete paving slabs for the sidewalks, 3 m tile of 5 x 5 slabs (60 cm): each slab has its
+        /// own tone and a slight tilt, dirt and moss in the joints, and rain sitting in the low corners.
+        /// </summary>
+        public static ConcreteSet Paving(int size = 1024)
+        {
+            const int slabs = 5;
+            var h = new float[size * size];
+            var a = new Color[size * size];
+            var sm = new float[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                int i = y * size + x;
+                int sx = Mathf.Min(slabs - 1, (int)(u * slabs)), sy = Mathf.Min(slabs - 1, (int)(v * slabs));
+                float fu = u * slabs - sx, fv = v * slabs - sy;
+                float edge = Mathf.Min(Mathf.Min(fu, 1f - fu), Mathf.Min(fv, 1f - fv)) * (3f / slabs);   // metres to the joint
+                float joint = 1f - Ramp(0.004f, 0.009f, edge);
+                float chamfer = 1f - Ramp(0.009f, 0.02f, edge);
+
+                float tone = Noise.Hash(sx, sy, 321) - 0.5f;
+                float tiltX = Noise.Hash(sx, sy, 323) - 0.5f, tiltY = Noise.Hash(sx, sy, 325) - 0.5f;
+                float tilt = (fu - 0.5f) * tiltX + (fv - 0.5f) * tiltY;
+                float fine = Noise.Fbm(u * 120f, v * 120f, 120, 120, 3, 327);
+                float stain = Noise.Fbm(u * 4f, v * 4f, 4, 4, 4, 329);
+                float grit = Noise.Hash(x, y, 331);
+                float moss = Mathf.Clamp01(Noise.Fbm(u * 18f, v * 18f, 18, 18, 3, 333) * 3f + 0.4f);
+                // Rain collects in each slab's low corner.
+                float wet = Ramp(0.2f, 0.45f,
+                    -tilt * 1.6f + Noise.Fbm(u * 6f, v * 6f, 6, 6, 3, 335) * 0.5f + (Noise.Hash(sx, sy, 337) - 0.5f) * 0.4f);
+
+                float g = 0.36f + tone * 0.1f + fine * 0.04f + stain * 0.05f + grit * 0.02f;
+                g *= 1f - wet * 0.18f;
+                Color c = new Color(g * 1.01f, g, g * 0.97f);
+                Color dirt = Color.Lerp(new Color(0.06f, 0.06f, 0.055f), new Color(0.07f, 0.085f, 0.05f), moss);
+                a[i] = Color.Lerp(c, dirt, joint) * (1f - chamfer * 0.15f);
+
+                h[i] = 0.6f + tilt * 0.12f + fine * 0.05f + grit * 0.03f - joint * 0.5f - chamfer * 0.12f;
+                sm[i] = Mathf.Clamp01(Mathf.Lerp(0.32f + stain * 0.1f, 0.82f, wet) * (1f - joint * 0.6f));
+            }
+            return Finish("Paving", size, a, h, sm, 1.2f);
+        }
+
         /// <summary>Damp band rising from a wall base. Bottom of the image is the base.</summary>
         public static Texture2D DampDecal(int w = 1024, int hgt = 256)
         {
@@ -437,6 +521,12 @@ namespace UrbanJump.EditorTools
         }
 
         // ================================================================== Helpers
+
+        /// <summary>
+        /// Smooth 0 to 1 ramp as t goes from a to b (the shader-style smoothstep). Unity's
+        /// Mathf.SmoothStep(a, b, t) is different: it blends from a to b as t goes from 0 to 1.
+        /// </summary>
+        static float Ramp(float a, float b, float t) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, t));
 
         static Color Tint(float g, float warm)
         {

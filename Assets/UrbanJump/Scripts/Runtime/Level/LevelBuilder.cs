@@ -49,6 +49,31 @@ namespace UrbanJump
         public Material ceramic;
         public Material galvanized;
 
+        [Header("Street level")]
+        public Material asphalt;
+        public Material paving;
+        public Material roadPaint;
+        public Material roadPaintYellow;
+        [Tooltip("Exposed filament bulbs on the street lamps.")]
+        public Material filamentBulb;
+        public Material lampIron;
+        [Tooltip("Full-size tower blocks built from the imported models (Urban Jump > Build Everything fills this in).")]
+        public BuildingStyle[] buildingStyles;
+        [Tooltip("Real lights on the street lamps nearest the course (the rest only glow).")]
+        public int maxStreetLights = 36;
+
+        /// <summary>One ready-made building: mesh centred on its footprint, ground at y = 0, long side along local X.</summary>
+        [Serializable]
+        public class BuildingStyle
+        {
+            public string name;
+            public Mesh mesh;
+            public Material[] materials;
+            [Tooltip("Length (local X) and depth (local Z) in metres.")]
+            public Vector2 footprint;
+            public float height;
+        }
+
         [Header("Weathering decals")]
         public bool weatheringDecals = true;
         public Material grimeDecal;
